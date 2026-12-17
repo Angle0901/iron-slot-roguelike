@@ -1,11 +1,15 @@
 import { describe, expect, it } from 'vitest';
-import { createArmyUnit, feedUnitWithFodder } from '../army';
+import { JOKERS_LIST, JOKERS_MAP } from '../../data/jokers';
+import { createArmyUnit, feedUnitWithFodder, promoteArmyUnit } from '../army';
 import {
   createInitialGameState,
   getArmyMaxHpForAct,
   pickStarterSquad
 } from '../campaign';
 import { createCombatSession, resolveCombatRound } from '../combat';
+import { JOKER_EFFECTS } from '../jokerEffects';
+import { getJokerCost } from '../shop';
+import { createDefaultMetaProgress, unlockAscensionOnVictory } from '../storage';
 
 describe('combat and scaling engine', () => {
   it('enforces left-to-right joker ordering (+Mult left vs xMult right)', () => {
@@ -46,7 +50,9 @@ describe('combat and scaling engine', () => {
       unitId: 'devourer',
       level: 4,
       exp: 0,
-      devourCount: 6
+      devourCount: 6,
+      imprints: [],
+      promotionId: null
     };
 
     // Act2 Boss：偷 20% 盾并封印最左小丑牌
@@ -196,5 +202,113 @@ describe('combat and scaling engine', () => {
     expect(failSes.status).toBe('DEFEAT');
     expect(failState.waveAttempted).toBe(true);
     expect(failState.waveSpinLimit).toBe(6);
+  });
+
+  it('registers all 45 jokers in JOKER_EFFECTS and resolves every single one cleanly', () => {
+    expect(JOKERS_LIST.length).toBe(45);
+    for (const def of JOKERS_LIST) {
+      expect(JOKER_EFFECTS[def.id]).toBeDefined();
+
+      let s = createInitialGameState();
+      s.waveIndex = 2;
+      s.gold = 80;
+      s.relics = ['belt'];
+      s.actStats.compoundSets = 2;
+      s.actStats.machineSets = 2;
+      s.actStats.isolationSets = 2;
+      s.runStats.totalNudgesUsed = 3;
+      s.runStats.totalEmptySpins = 2;
+      s.runStats.totalShopRerolls = 2;
+      s.runStats.totalSavedSpins = 3;
+      s.runStats.totalOverperformSets = 2;
+      s.runStats.prActionIds = ['chest_bb_bench'];
+      s.army = [
+        createArmyUnit('shield', 2),
+        createArmyUnit('ranger', 2),
+        createArmyUnit('mage', 2),
+        createArmyUnit('banner', 2),
+        createArmyUnit('devourer', 2)
+      ];
+      s.jokers = [{ uid: 'test', jokerId: def.id, stacks: 2 }];
+
+      const res = resolveCombatRound(s, createCombatSession(s));
+      expect(res.nextSession.lastRoundSteps.length).toBeGreaterThan(0);
+    }
+  });
+
+  it('supports J24 blueprint copy, J31 interest, J34 all-in, and J45 self-damage clamp', () => {
+    let s = createInitialGameState();
+    s.waveIndex = 3; // 10,000 HP
+    s.gold = 10; // < 15 触发 J34 ×2.5
+    s.armyHp = 10; // 验证 J45 最低保留 1 HP
+    s.army[0] = createArmyUnit('mage', 2); // +25 chips, +4 mult (base 1 -> 5)
+    s.jokers = [
+      { uid: 'j24', jokerId: 'J24', stacks: 0 },
+      { uid: 'j34', jokerId: 'J34', stacks: 0 },
+      { uid: 'j45', jokerId: 'J45', stacks: 0 }
+    ];
+
+    const res = resolveCombatRound(s, createCombatSession(s));
+    const j24Step = res.nextSession.lastRoundSteps.find((st) =>
+      st.label.includes('镜像双生')
+    );
+    const j45Step = res.nextSession.lastRoundSteps.find((st) =>
+      st.label.includes('极限力竭契约')
+    );
+    expect(j24Step?.multiplyMult).toBe(2.5);
+    // J45 自扣 15 HP 时最低保留 1 HP 不自杀
+    expect(j45Step?.armyHpAfter).toBe(1);
+
+    // 测 J31 黄金理财表利息
+    let rich = pickStarterSquad(createInitialGameState(), 'iron_guard');
+    rich.gold = 100;
+    rich.jokers = [{ uid: 'j31', jokerId: 'J31', stacks: 0 }];
+    rich.army[2] = createArmyUnit('mage', 3);
+    const richRes = resolveCombatRound(rich, createCombatSession(rich));
+    expect(richRes.nextSession.status).toBe('VICTORY');
+    expect(richRes.nextSession.interestGold).toBe(15);
+  });
+
+  it('handles 3-slot devour imprints, Lv5 pending promotion, and promotion branches', () => {
+    let s = createInitialGameState();
+    s.army[0] = createArmyUnit('banner', 2);
+    s.army[1] = createArmyUnit('ranger', 4);
+    s.army[2] = createArmyUnit('shield', 2);
+
+    // 喂 4 次不同兵给 1 号位游侠，验证 3 枚印记滚动保留与升到 Lv5 触发转职提示
+    s = feedUnitWithFodder(s, 1, 1, 1, 'shield');
+    s = feedUnitWithFodder(s, 1, 1, 1, 'mage');
+    s = feedUnitWithFodder(s, 1, 1, 1, 'devourer');
+    s = feedUnitWithFodder(s, 1, 1, 1, 'ranger');
+
+    expect(s.army[1]?.imprints).toEqual(['mage', 'devourer', 'ranger']);
+    expect(s.army[1]?.level).toBe(5);
+    expect(s.pendingPromotionSlot).toBe(1);
+
+    // 转职为疾风连弩手（每次冲锋独立再射 1 次）
+    s = promoteArmyUnit(s, 1, 'ranger_gatling');
+    expect(s.pendingPromotionSlot).toBeNull();
+    expect(s.army[1]?.promotionId).toBe('ranger_gatling');
+
+    // 将 0 号位旗手设为冲锋战神旗并测试同时加持左右两格
+    s.army[0] = createArmyUnit('ranger', 2);
+    s.army[1] = { ...createArmyUnit('banner', 5), promotionId: 'banner_vanguard' };
+    s.waveIndex = 3;
+    const res = resolveCombatRound(s, createCombatSession(s));
+    const leftRangerStep = res.nextSession.lastRoundSteps[0];
+    expect(leftRangerStep.detail).toContain('战神旗×');
+  });
+
+  it('applies ascension A0-A5 scaling and unlocks next ascension on victory', () => {
+    const a5State = createInitialGameState({}, false, 5);
+    expect(a5State.waveSpinLimit).toBe(3);
+    const sesA5 = createCombatSession(a5State);
+    expect(sesA5.enemyMaxHp).toBe(Math.round(320 * 1.56));
+    expect(getJokerCost(JOKERS_MAP['J01'], 5)).toBe(24);
+
+    let meta = createDefaultMetaProgress();
+    meta = unlockAscensionOnVictory(meta, 0);
+    expect(meta.unlockedAscension).toBe(1);
+    expect(meta.totalRunsWon).toBe(1);
   });
 });

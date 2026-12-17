@@ -1,4 +1,5 @@
 import { getCoreActionsByPart } from '../data/actions';
+import { getAscensionConfig } from '../data/ascension';
 import { ECONOMY_CONFIG } from '../data/reels';
 import { RELICS_LIST } from '../data/relics';
 import { STARTER_SQUADS, StarterSquadDef } from '../data/units';
@@ -11,7 +12,7 @@ import {
 import { createArmyUnit } from './army';
 import { generateShopOffers } from './shop';
 
-export const STATE_VERSION = 1;
+export const STATE_VERSION = 2;
 
 export function getArmyMaxHpForAct(act: 1 | 2 | 3): number {
   if (act === 1) return 100;
@@ -21,8 +22,10 @@ export function getArmyMaxHpForAct(act: 1 | 2 | 3): number {
 
 export function createInitialGameState(
   preservedHistory: ActionHistoryMap = {},
-  soundEnabled: boolean = false
+  soundEnabled: boolean = false,
+  ascension: number = 0
 ): GameState {
+  const ascCfg = getAscensionConfig(ascension);
   const base: GameState = {
     version: STATE_VERSION,
     gold: 20,
@@ -34,10 +37,12 @@ export function createInitialGameState(
 
     act: 1,
     waveIndex: 0,
+    ascension: ascCfg.level,
     todayPart: null,
     completedParts: [],
     starterPicked: false,
-    waveSpinLimit: ECONOMY_CONFIG.waveSpinLimitBase,
+    pendingPromotionSlot: null,
+    waveSpinLimit: ascCfg.waveSpinLimit,
     waveSpinsUsed: 0,
     armyHp: 100,
     armyMaxHp: 100,
@@ -58,7 +63,10 @@ export function createInitialGameState(
 
     actStats: {
       setsLogged: 0,
+      compoundSets: 0,
+      machineSets: 0,
       isolationSets: 0,
+      overperformSets: 0,
       substitutesUsed: 0,
       subActionIds: [],
       prActionIds: []
@@ -70,6 +78,10 @@ export function createInitialGameState(
       totalPRCount: 0,
       prActionIds: [],
       totalSpins: 0,
+      totalSavedSpins: 0,
+      totalOverperformSets: 0,
+      totalEmptySpins: 0,
+      totalShopRerolls: 0,
       maxSingleHit: 0
     },
     todaySets: [],
@@ -98,6 +110,20 @@ export function selectTrainingPart(
     selectedActionId: defaultActionId,
     shopOffers:
       state.shopOffers.length > 0 ? state.shopOffers : generateShopOffers(state)
+  };
+}
+
+/** 切换本局进阶难度（仅限第 1 幕第 1 波未开战前调整） */
+export function setExpeditionAscension(
+  state: GameState,
+  ascension: number
+): GameState {
+  const cfg = getAscensionConfig(ascension);
+  return {
+    ...state,
+    ascension: cfg.level,
+    waveSpinLimit:
+      state.waveIndex >= 4 ? ECONOMY_CONFIG.bossWaveSpinLimit : cfg.waveSpinLimit
   };
 }
 
@@ -135,6 +161,7 @@ export function advanceAfterWaveVictory(
 ): GameState {
   if (state.waveIndex < 4) {
     const nextWaveIdx = state.waveIndex + 1;
+    const ascCfg = getAscensionConfig(state.ascension);
     return {
       ...state,
       waveIndex: nextWaveIdx,
@@ -142,13 +169,12 @@ export function advanceAfterWaveVictory(
       waveSpinLimit:
         nextWaveIdx >= 4
           ? ECONOMY_CONFIG.bossWaveSpinLimit
-          : ECONOMY_CONFIG.waveSpinLimitBase,
+          : ascCfg.waveSpinLimit,
       waveAttempted: false,
       shopOffers: generateShopOffers(state, rng)
     };
   }
 
-  // 打穿本幕第 5 波 Boss
   if (state.act < 3) {
     const choices = rollRelicChoices(state.relics, rng);
     return {
@@ -158,7 +184,6 @@ export function advanceAfterWaveVictory(
     };
   }
 
-  // 第 3 幕 Boss 击破 -> 大远征通关！
   return {
     ...state,
     actCleared: true,
@@ -174,12 +199,12 @@ export function claimRelicAndStartNextAct(
 ): GameState {
   const nextAct = Math.min(3, state.act + 1) as 1 | 2 | 3;
   const nextMaxHp = getArmyMaxHpForAct(nextAct);
+  const ascCfg = getAscensionConfig(state.ascension);
   const nextCompleted =
     state.todayPart && !state.completedParts.includes(state.todayPart)
       ? [...state.completedParts, state.todayPart]
       : state.completedParts;
 
-  // J13 力竭孤立狂跨幕保留 50% 永久层数
   const nextJokers = state.jokers.map((j) => {
     if (j.jokerId === 'J13') {
       const carried = Math.floor(
@@ -200,7 +225,7 @@ export function claimRelicAndStartNextAct(
     act: nextAct,
     waveIndex: 0,
     waveSpinsUsed: 0,
-    waveSpinLimit: ECONOMY_CONFIG.waveSpinLimitBase,
+    waveSpinLimit: ascCfg.waveSpinLimit,
     todayPart: null,
     completedParts: nextCompleted,
     nudges: state.nudges + bonusNudgeFromVisor,
@@ -215,7 +240,10 @@ export function claimRelicAndStartNextAct(
     activeSubstituteFor: {},
     actStats: {
       setsLogged: 0,
+      compoundSets: 0,
+      machineSets: 0,
       isolationSets: 0,
+      overperformSets: 0,
       substitutesUsed: 0,
       subActionIds: [],
       prActionIds: []
@@ -227,6 +255,13 @@ export function claimRelicAndStartNextAct(
 }
 
 /** 重开一局三幕远征（永久保留真实健身历史基准与 PR） */
-export function startNewExpedition(state: GameState): GameState {
-  return createInitialGameState(state.workoutHistory, state.soundEnabled);
+export function startNewExpedition(
+  state: GameState,
+  ascension: number = state.ascension
+): GameState {
+  return createInitialGameState(
+    state.workoutHistory,
+    state.soundEnabled,
+    ascension
+  );
 }

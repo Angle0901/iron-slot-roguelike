@@ -280,9 +280,17 @@ export function recordWorkoutSet(
     todaySets: [record, ...state.todaySets],
     actStats: {
       setsLogged: state.actStats.setsLogged + 1,
+      compoundSets:
+        state.actStats.compoundSets +
+        (action.category === 'compound' ? 1 : 0),
+      machineSets:
+        state.actStats.machineSets +
+        (action.category === 'machine' ? 1 : 0),
       isolationSets:
         state.actStats.isolationSets +
         (action.category === 'isolation' ? 1 : 0),
+      overperformSets:
+        state.actStats.overperformSets + (preview.perfMult >= 1.15 ? 1 : 0),
       substitutesUsed:
         state.actStats.substitutesUsed + (preview.isSubFirstReward ? 1 : 0),
       subActionIds: preview.isSubFirstReward
@@ -298,6 +306,9 @@ export function recordWorkoutSet(
       totalSubstitutesUsed:
         state.runStats.totalSubstitutesUsed + (preview.isSubFirstReward ? 1 : 0),
       totalPRCount: state.runStats.totalPRCount + (preview.isPR ? 1 : 0),
+      totalOverperformSets:
+        state.runStats.totalOverperformSets +
+        (preview.perfMult >= 1.15 ? 1 : 0),
       prActionIds:
         preview.isPR && !state.runStats.prActionIds.includes(actionId)
           ? [...state.runStats.prActionIds, actionId]

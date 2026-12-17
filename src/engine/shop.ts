@@ -1,4 +1,5 @@
 import { FACTION_BLESSINGS } from '../data/actions';
+import { getAscensionConfig } from '../data/ascension';
 import {
   JOKERS_LIST,
   JOKERS_MAP,
@@ -67,6 +68,11 @@ export function generateShopOffers(
   return picked;
 }
 
+export function getJokerCost(def: JokerDef, ascension: number): number {
+  const asc = getAscensionConfig(ascension);
+  return Math.ceil(def.cost * asc.shopPriceMult);
+}
+
 /** 刷新商店（优先消耗免费刷新券，其次 6 金币） */
 export function rerollShop(
   state: GameState,
@@ -76,7 +82,11 @@ export function rerollShop(
     return {
       ...state,
       freeRerolls: state.freeRerolls - 1,
-      shopOffers: generateShopOffers(state, rng)
+      shopOffers: generateShopOffers(state, rng),
+      runStats: {
+        ...state.runStats,
+        totalShopRerolls: state.runStats.totalShopRerolls + 1
+      }
     };
   }
   if (state.gold < ECONOMY_CONFIG.shopRerollCost) {
@@ -85,7 +95,11 @@ export function rerollShop(
   return {
     ...state,
     gold: state.gold - ECONOMY_CONFIG.shopRerollCost,
-    shopOffers: generateShopOffers(state, rng)
+    shopOffers: generateShopOffers(state, rng),
+    runStats: {
+      ...state.runStats,
+      totalShopRerolls: state.runStats.totalShopRerolls + 1
+    }
   };
 }
 
@@ -98,7 +112,8 @@ export function buyJokerOffer(
   if (!jokerId) return state;
   const def = JOKERS_MAP[jokerId];
   if (!def) return state;
-  if (state.gold < def.cost) return state;
+  const price = getJokerCost(def, state.ascension);
+  if (state.gold < price) return state;
   if (state.jokers.length >= getMaxJokerSlots(state)) return state;
 
   const newInst: JokerInstance = {
@@ -111,7 +126,7 @@ export function buyJokerOffer(
 
   return {
     ...state,
-    gold: state.gold - def.cost,
+    gold: state.gold - price,
     jokers: [...state.jokers, newInst],
     shopOffers: nextOffers
   };

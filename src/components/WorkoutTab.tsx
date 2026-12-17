@@ -8,6 +8,8 @@ import { SetupActBanner } from './SetupActBanner';
 
 interface WorkoutTabProps {
   state: GameState;
+  unlockedAscension: number;
+  onSelectAscension: (asc: number) => void;
   onSelectPart: (part: TrainingPart) => void;
   onPickStarter: (squadId: StarterSquadDef['id']) => void;
   onSelectAction: (actionId: string) => void;
@@ -28,6 +30,8 @@ const CATEGORY_TAG: Record<string, { label: string; color: string }> = {
 
 export const WorkoutTab: React.FC<WorkoutTabProps> = ({
   state,
+  unlockedAscension,
+  onSelectAscension,
   onSelectPart,
   onPickStarter,
   onSelectAction,
@@ -79,6 +83,8 @@ export const WorkoutTab: React.FC<WorkoutTabProps> = ({
       <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
         <SetupActBanner
           state={state}
+          unlockedAscension={unlockedAscension}
+          onSelectAscension={onSelectAscension}
           onSelectPart={onSelectPart}
           onPickStarter={onPickStarter}
         />

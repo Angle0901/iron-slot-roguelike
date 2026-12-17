@@ -1,7 +1,7 @@
 import React from 'react';
 import { JOKERS_MAP, JOKER_RARITY_LABELS } from '../data/jokers';
 import { ECONOMY_CONFIG } from '../data/reels';
-import { getMaxJokerSlots } from '../engine/shop';
+import { getJokerCost, getMaxJokerSlots } from '../engine/shop';
 import { GameState } from '../types/game';
 
 interface ShopModalProps {
@@ -57,7 +57,8 @@ export const ShopModal: React.FC<ShopModalProps> = ({
             state.shopOffers.map((jId, idx) => {
               const def = JOKERS_MAP[jId];
               if (!def) return null;
-              const canBuy = !full && state.gold >= def.cost;
+              const price = getJokerCost(def, state.ascension);
+              const canBuy = !full && state.gold >= price;
               return (
                 <div
                   key={`${jId}-${idx}`}
@@ -91,7 +92,7 @@ export const ShopModal: React.FC<ShopModalProps> = ({
                     disabled={!canBuy}
                     onClick={() => onBuyOffer(idx)}
                   >
-                    {full ? '槽满' : `${def.cost}💰`}
+                    {full ? '槽满' : `${price}💰`}
                   </button>
                 </div>
               );

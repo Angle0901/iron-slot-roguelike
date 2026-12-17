@@ -1,6 +1,10 @@
 import { ECONOMY_CONFIG } from '../data/reels';
-import { EXP_PER_UNIT_FODDER, getExpToNextLevel } from '../data/units';
-import { ArmySlotUnit, GameState, UnitId } from '../types/game';
+import {
+  EXP_PER_UNIT_FODDER,
+  MAX_IMPRINTS_PER_UNIT,
+  getExpToNextLevel
+} from '../data/units';
+import { ArmySlotUnit, GameState, PromotionId, UnitId } from '../types/game';
 
 export function makeUid(prefix: string): string {
   return `${prefix}_${Date.now().toString(36)}_${Math.random()
@@ -26,12 +30,13 @@ export function applyExpToUnit(
   };
 }
 
-/** 喂养吞噬（考虑狂暴增重片双倍与 J07 蛋白粉增肌桶叠层） */
+/** 喂养吞噬（考虑狂暴增重片双倍、J07 叠层、J27 返金、3槽吞噬印记、Lv5 触发二选一转职） */
 export function feedUnitWithFodder(
   state: GameState,
   targetSlotIndex: number,
   fodderCount: number = 1,
-  fodderBonusLevels: number = 0
+  fodderBonusLevels: number = 0,
+  fodderUnitId?: UnitId
 ): GameState {
   const target = state.army[targetSlotIndex];
   if (!target) return state;
@@ -40,14 +45,20 @@ export function feedUnitWithFodder(
   const multiplier = hasPlate ? 2 : 1;
 
   // 若口粮本身已高于 Lv1，则折算更多吞噬经验
-  const effectiveFodder = fodderCount * (1 + Math.max(0, fodderBonusLevels - 1) * 0.5);
+  const effectiveFodder =
+    fodderCount * (1 + Math.max(0, fodderBonusLevels - 1) * 0.5);
   const gainedExp = Math.round(effectiveFodder * EXP_PER_UNIT_FODDER * multiplier);
   const gainedDevour = Math.round(fodderCount * multiplier);
+
+  const nextImprints = fodderUnitId
+    ? [...target.imprints, fodderUnitId].slice(-MAX_IMPRINTS_PER_UNIT)
+    : [...target.imprints];
 
   const updatedUnit = applyExpToUnit(
     {
       ...target,
-      devourCount: target.devourCount + gainedDevour
+      devourCount: target.devourCount + gainedDevour,
+      imprints: nextImprints
     },
     gainedExp
   );
@@ -60,10 +71,44 @@ export function feedUnitWithFodder(
     j.jokerId === 'J07' ? { ...j, stacks: j.stacks + gainedDevour } : j
   );
 
+  // J27 暴食胃袋：每次吞噬喂养额外 +3💰
+  const extraGold = state.jokers.some((j) => j.jokerId === 'J27') ? 3 : 0;
+
+  // 升至 Lv5+ 且尚未转职时触发转职弹窗
+  const shouldPromptPromotion =
+    updatedUnit.level >= 5 &&
+    updatedUnit.promotionId === null &&
+    state.pendingPromotionSlot === null;
+
+  return {
+    ...state,
+    gold: state.gold + extraGold,
+    army: nextArmy,
+    jokers: nextJokers,
+    pendingPromotionSlot: shouldPromptPromotion
+      ? targetSlotIndex
+      : state.pendingPromotionSlot
+  };
+}
+
+/** 为指定位置达到 Lv5 的兵种完成二选一转职 */
+export function promoteArmyUnit(
+  state: GameState,
+  slotIndex: number,
+  promotionId: PromotionId
+): GameState {
+  const unit = state.army[slotIndex];
+  if (!unit) return state;
+  const nextArmy = [...state.army];
+  nextArmy[slotIndex] = {
+    ...unit,
+    promotionId
+  };
   return {
     ...state,
     army: nextArmy,
-    jokers: nextJokers
+    pendingPromotionSlot:
+      state.pendingPromotionSlot === slotIndex ? null : state.pendingPromotionSlot
   };
 }
 
@@ -90,12 +135,19 @@ export function grantExpToTopUnit(
 
   const nextArmy = [...state.army];
   const target = nextArmy[bestIdx]!;
-  nextArmy[bestIdx] = applyExpToUnit(target, gainedExp);
+  const updated = applyExpToUnit(target, gainedExp);
+  nextArmy[bestIdx] = updated;
+
+  const shouldPrompt =
+    updated.level >= 5 &&
+    updated.promotionId === null &&
+    state.pendingPromotionSlot === null;
 
   return {
     state: {
       ...state,
-      army: nextArmy
+      army: nextArmy,
+      pendingPromotionSlot: shouldPrompt ? bestIdx : state.pendingPromotionSlot
     },
     targetIndex: bestIdx
   };
@@ -120,7 +172,9 @@ export function deployPendingUnit(
     unitId: pending.unitId,
     level: pending.level,
     exp: 0,
-    devourCount: 0
+    devourCount: 0,
+    imprints: [],
+    promotionId: null
   };
 
   const nextPending = state.pendingUnits.filter((p) => p.uid !== pendingUid);
@@ -132,7 +186,7 @@ export function deployPendingUnit(
   };
 }
 
-/** 将待分配兵种喂给场上任意兵种吞噬 */
+/** 将待分配兵种喂给场上任意兵种吞噬并烙印印记 */
 export function devourPendingUnit(
   state: GameState,
   pendingUid: string,
@@ -146,7 +200,8 @@ export function devourPendingUnit(
     state,
     targetSlotIndex,
     1,
-    pending.level
+    pending.level,
+    pending.unitId
   );
   return {
     ...fedState,
@@ -187,7 +242,7 @@ export function swapArmySlots(
   return { ...state, army: nextArmy };
 }
 
-/** 把场上某只兵吞噬喂给另一只主力 */
+/** 把场上某只兵吞噬喂给另一只主力并继承印记 */
 export function devourArmySlotIntoTarget(
   state: GameState,
   sourceIndex: number,
@@ -199,7 +254,13 @@ export function devourArmySlotIntoTarget(
   if (!source || !target) return state;
 
   const fodderUnits = Math.max(1, 1 + Math.floor(source.devourCount / 2));
-  const fed = feedUnitWithFodder(state, targetIndex, fodderUnits, source.level);
+  const fed = feedUnitWithFodder(
+    state,
+    targetIndex,
+    fodderUnits,
+    source.level,
+    source.unitId
+  );
   const nextArmy = [...fed.army];
   nextArmy[sourceIndex] = null;
 
@@ -229,6 +290,8 @@ export function createArmyUnit(unitId: UnitId, level = 1): ArmySlotUnit {
     unitId,
     level,
     exp: 0,
-    devourCount: 0
+    devourCount: 0,
+    imprints: [],
+    promotionId: null
   };
 }

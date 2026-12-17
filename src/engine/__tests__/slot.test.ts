@@ -135,4 +135,33 @@ describe('slot machine engine', () => {
     const bossSpin = spinSlots(s);
     expect(bossSpin.state.slotPhase).toBe('ADJUSTING');
   });
+
+  it('adds extra middle WILD with J30 and tracks empty spins for J29', () => {
+    let s = createInitialGameState();
+    const baseReels = getActiveReels(s);
+    expect(baseReels[1][4]).toBe('devourer');
+
+    s.jokers.push({ uid: 'j30', jokerId: 'J30', stacks: 0 });
+    const magReels = getActiveReels(s);
+    expect(magReels[1][4]).toBe('wild');
+
+    // 找出一个确实无连线的位置验证 totalEmptySpins 累加
+    let emptyPos: [number, number, number] = [0, 0, 0];
+    outer: for (let p0 = 0; p0 < REEL_LENGTH; p0++) {
+      for (let p1 = 0; p1 < REEL_LENGTH; p1++) {
+        for (let p2 = 0; p2 < REEL_LENGTH; p2++) {
+          const grid = getGridFromPositions(magReels, [p0, p1, p2]);
+          if (evaluateSlotMatches(grid).length === 0) {
+            emptyPos = [p0, p1, p2];
+            break outer;
+          }
+        }
+      }
+    }
+    s.slotPhase = 'ADJUSTING';
+    s.reelPositions = emptyPos;
+    const settled = settleSlotSpin(s);
+    expect(settled.summary.matches.length).toBe(0);
+    expect(settled.state.runStats.totalEmptySpins).toBe(1);
+  });
 });

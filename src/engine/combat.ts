@@ -1,6 +1,7 @@
+import { getAscensionConfig } from '../data/ascension';
 import { JOKERS_MAP } from '../data/jokers';
 import { ECONOMY_CONFIG } from '../data/reels';
-import { UNITS_MAP } from '../data/units';
+import { PROMOTIONS_MAP, UNITS_MAP } from '../data/units';
 import { getWaveDef } from '../data/waves';
 import {
   ArmySlotUnit,
@@ -9,19 +10,27 @@ import {
   GameState
 } from '../types/game';
 import { makeUid } from './army';
+import { JOKER_EFFECTS } from './jokerEffects';
 
 function round2(n: number): number {
   return Math.round(n * 100) / 100;
 }
 
-/** 创建一场战斗会话 */
+/** 创建一场战斗会话（应用进阶难度缩放） */
 export function createCombatSession(state: GameState): CombatSession {
-  const wave = getWaveDef(state.act, state.waveIndex);
+  const rawWave = getWaveDef(state.act, state.waveIndex);
+  const asc = getAscensionConfig(state.ascension);
+  const scaledWave = {
+    ...rawWave,
+    hp: Math.round(rawWave.hp * asc.enemyHpMult),
+    atk: Math.round(rawWave.atk * asc.enemyAtkMult)
+  };
+
   return {
-    wave,
+    wave: scaledWave,
     round: 1,
-    enemyHp: wave.hp,
-    enemyMaxHp: wave.hp,
+    enemyHp: scaledWave.hp,
+    enemyMaxHp: scaledWave.hp,
     armyHp: state.armyHp,
     armyMaxHp: state.armyMaxHp,
     shield: 0,
@@ -34,16 +43,18 @@ export function createCombatSession(state: GameState): CombatSession {
     isPerfectClear: false,
     bonusGoldEarned: 0,
     speedBonusGold: 0,
+    interestGold: 0,
     bonusRerollsEarned: 0
   };
 }
 
-/** 计算单位在指定站位下的单次触发数值 */
+/** 计算单位在指定站位下的单次触发数值（含 5 种吞噬印记 & 10 种 Lv5 转职） */
 function evaluateUnitTrigger(
   unit: ArmySlotUnit,
   slotIndex: number,
   army: (ArmySlotUnit | null)[],
-  round: 1 | 2 | 3
+  round: 1 | 2 | 3,
+  hasJ23: boolean
 ): {
   chips: number;
   shield: number;
@@ -53,6 +64,8 @@ function evaluateUnitTrigger(
 } {
   const def = UNITS_MAP[unit.unitId];
   const lvOffset = unit.level - 1;
+  const promo = unit.promotionId;
+  const occupiedCount = army.filter((u) => u !== null).length;
 
   let chips = def.baseChips + def.chipsPerLevel * lvOffset;
   let shield = def.baseShield + def.shieldPerLevel * lvOffset;
@@ -60,6 +73,11 @@ function evaluateUnitTrigger(
   let extraXMult = 1;
   const notes: string[] = [];
 
+  if (promo && PROMOTIONS_MAP[promo]) {
+    notes.push(PROMOTIONS_MAP[promo].shortTag);
+  }
+
+  // 基础兵种特质 & 转职质变
   if (unit.unitId === 'ranger') {
     const otherRangers = army.filter(
       (u, idx) => u !== null && idx !== slotIndex && u.unitId === 'ranger'
@@ -69,37 +87,117 @@ function evaluateUnitTrigger(
       chips += volleyChips;
       notes.push(`齐射+${volleyChips}`);
     }
-  }
-
-  if (unit.unitId === 'banner' && round >= 2) {
-    const warcry = round === 2 ? 1 : 2;
-    addMult += warcry;
-    notes.push(`战吼+${warcry}倍`);
-  }
-
-  if (unit.unitId === 'devourer') {
-    const devChips = unit.devourCount * 10;
-    const devMult = Math.floor(unit.devourCount / 3) * 2;
-    chips += devChips;
-    addMult += devMult;
-    if (unit.level >= 6) {
-      extraXMult = 2.0;
-      notes.push('Lv6狂食×2.0');
-    } else if (unit.level >= 4) {
-      extraXMult = 1.5;
-      notes.push('Lv4狂食×1.5');
+    if (promo === 'ranger_gatling') {
+      chips *= 2;
+    } else if (promo === 'ranger_sniper') {
+      chips += 120;
+      extraXMult = round2(extraXMult * 1.6);
     }
   }
 
-  // 检查左侧是否有🚩战吼旗手加持当前格子
+  if (unit.unitId === 'shield') {
+    if (promo === 'shield_paladin') {
+      shield *= 2;
+      chips += shield;
+      notes.push('护盾转筹');
+    } else if (promo === 'shield_juggernaut') {
+      chips += 30;
+      extraXMult = round2(extraXMult * 1.4);
+    }
+  }
+
+  if (unit.unitId === 'mage') {
+    if (promo === 'mage_archmage') {
+      addMult *= 2;
+      extraXMult = round2(extraXMult * 1.5);
+    } else if (promo === 'mage_chronomancer') {
+      addMult += occupiedCount * 3;
+      chips += occupiedCount * 20;
+      notes.push(`共振+${occupiedCount * 3}倍`);
+    }
+  }
+
+  if (unit.unitId === 'banner') {
+    if (promo === 'banner_marshal') {
+      const warcry = round === 1 ? 3 : round === 2 ? 5 : 7;
+      addMult += warcry;
+      notes.push(`元帅+${warcry}倍`);
+    } else {
+      if (promo === 'banner_vanguard') {
+        shield += 25;
+      }
+      if (round >= 2) {
+        const warcry = round === 2 ? 1 : 2;
+        addMult += warcry;
+        notes.push(`战吼+${warcry}倍`);
+      }
+    }
+  }
+
+  if (unit.unitId === 'devourer') {
+    if (promo === 'devourer_titan') {
+      chips += unit.devourCount * 20;
+      addMult += Math.floor(unit.devourCount / 2) * 3;
+      extraXMult = round2(extraXMult * 2.2);
+    } else {
+      chips += unit.devourCount * 10;
+      addMult += Math.floor(unit.devourCount / 3) * 2;
+      if (unit.level >= 6) {
+        extraXMult = round2(extraXMult * 2.0);
+        notes.push('Lv6狂食×2.0');
+      } else if (unit.level >= 4) {
+        extraXMult = round2(extraXMult * 1.5);
+        notes.push('Lv4狂食×1.5');
+      }
+    }
+    if (promo === 'devourer_berserker') {
+      chips *= 2;
+      const impBonus = 1 + unit.imprints.length * 0.4;
+      extraXMult = round2(extraXMult * impBonus);
+    }
+  }
+
+  // 结算 5 种吞噬印记（最多 3 枚）
+  if (unit.imprints && unit.imprints.length > 0) {
+    for (const imp of unit.imprints) {
+      if (imp === 'shield') shield += 14;
+      else if (imp === 'ranger') chips += 30;
+      else if (imp === 'mage') addMult += 2;
+      else if (imp === 'banner') chips = Math.round(chips * 1.2);
+      else if (imp === 'devourer') {
+        chips += 15;
+        if (round >= 2) addMult += 2;
+      }
+    }
+    notes.push(`${unit.imprints.length}印记`);
+  }
+
+  // 检查相邻旗手加持（左格任意旗手均加持右格；右格仅限 banner_vanguard 双侧加持）
+  const applyBannerBoost = (b: ArmySlotUnit, dirLabel: string) => {
+    const basePct = 0.5 + (b.level - 1) * 0.25;
+    const marshalMul = b.promotionId === 'banner_marshal' ? 2 : 1;
+    const j23Bonus = hasJ23 ? 0.25 : 0;
+    const factor = 1 + basePct * marshalMul + j23Bonus;
+    chips = Math.round(chips * factor);
+    shield = Math.round(shield * factor);
+    addMult = Math.round(addMult * factor);
+    notes.push(`${dirLabel}×${round2(factor)}`);
+  };
+
   if (slotIndex > 0) {
     const leftUnit = army[slotIndex - 1];
     if (leftUnit && leftUnit.unitId === 'banner') {
-      const boostFactor = 1.5 + (leftUnit.level - 1) * 0.25;
-      chips = Math.round(chips * boostFactor);
-      shield = Math.round(shield * boostFactor);
-      addMult = Math.round(addMult * boostFactor);
-      notes.push(`旗手×${round2(boostFactor)}`);
+      applyBannerBoost(leftUnit, '旗');
+    }
+  }
+  if (slotIndex < army.length - 1) {
+    const rightUnit = army[slotIndex + 1];
+    if (
+      rightUnit &&
+      rightUnit.unitId === 'banner' &&
+      rightUnit.promotionId === 'banner_vanguard'
+    ) {
+      applyBannerBoost(rightUnit, '战神旗');
     }
   }
 
@@ -113,8 +211,7 @@ function evaluateUnitTrigger(
 }
 
 /**
- * 结算当前回合的完整冲锋 + 小丑牌逐张连跳 + Boss反击
- * 全程生成逐步事件 `CombatStepEvent[]` 供前端 170ms 连跳演出
+ * 结算当前回合的完整冲锋 + 45 张小丑牌连跳 + Boss反击
  */
 export function resolveCombatRound(
   state: GameState,
@@ -139,7 +236,7 @@ export function resolveCombatRound(
   const wave = session.wave;
   const round = session.round;
 
-  // Act2 Boss 回合初特殊机制：偷盾 + 封锁最左小丑牌
+  // Act2 Boss 回合初机制：偷盾 + 封印最左侧小丑牌
   if (wave.bossMechanic === 'act2_steal_and_lock') {
     const stolen = Math.floor(shield * 0.2);
     shield = Math.max(0, shield - stolen);
@@ -166,7 +263,7 @@ export function resolveCombatRound(
       enemyHpAfter: enemyHp,
       armyHpAfter: armyHp,
       isHighlight: true,
-      impactLevel: 'mult'
+      impactLevel: 'normal'
     });
   }
 
@@ -178,19 +275,25 @@ export function resolveCombatRound(
   const hasJ04 = activeJokers.some((j) => j.jokerId === 'J04');
   const hasJ06 = activeJokers.some((j) => j.jokerId === 'J06');
   const hasJ12 = activeJokers.some((j) => j.jokerId === 'J12');
+  const hasJ23 = activeJokers.some((j) => j.jokerId === 'J23');
+  const hasJ35 = activeJokers.some((j) => j.jokerId === 'J35');
 
-  // 决定本轮出战兵种触发索引顺序（J06 狂风连弩让最左前 2 名非空兵种再触发 1 次）
+  // 决定出战兵种触发顺序（J06 最左前 2 再发 + ranger_gatling 独立再打 1 次）
   const occupiedIndices: number[] = [];
   state.army.forEach((u, idx) => {
     if (u) occupiedIndices.push(idx);
   });
 
-  const triggerQueue: { slotIdx: number; isEcho: boolean }[] =
-    occupiedIndices.map((idx) => ({ slotIdx: idx, isEcho: false }));
-
+  const triggerQueue: { slotIdx: number; echoTag: string | null }[] = [];
+  for (const idx of occupiedIndices) {
+    triggerQueue.push({ slotIdx: idx, echoTag: null });
+    if (state.army[idx]?.promotionId === 'ranger_gatling') {
+      triggerQueue.push({ slotIdx: idx, echoTag: '⚡连弩再射' });
+    }
+  }
   if (hasJ06) {
     occupiedIndices.slice(0, 2).forEach((idx) => {
-      triggerQueue.push({ slotIdx: idx, isEcho: true });
+      triggerQueue.push({ slotIdx: idx, echoTag: '🌪️连弩再发' });
     });
   }
 
@@ -199,18 +302,23 @@ export function resolveCombatRound(
     const unit = state.army[item.slotIdx];
     if (!unit) continue;
     const def = UNITS_MAP[unit.unitId];
-    const evalRes = evaluateUnitTrigger(unit, item.slotIdx, state.army, round);
+    const evalRes = evaluateUnitTrigger(
+      unit,
+      item.slotIdx,
+      state.army,
+      round,
+      hasJ23
+    );
 
     let dChips = evalRes.chips;
     let dShield = evalRes.shield;
     let dMult = evalRes.addMult;
-    let xMult = evalRes.extraXMult;
+    const xMult = evalRes.extraXMult;
     const detailParts: string[] = [];
 
-    if (item.isEcho) detailParts.push('🌪️连弩再发');
+    if (item.echoTag) detailParts.push(item.echoTag);
     if (evalRes.note) detailParts.push(evalRes.note);
 
-    // 随动小丑被动：J01 重盾加成 / J04 游侠加成 / J12 法师超载
     if (unit.unitId === 'shield' && hasJ01) {
       dShield += 15;
       dChips += 40;
@@ -220,9 +328,20 @@ export function resolveCombatRound(
       dMult += 3;
       detailParts.push('箭囊+3倍');
     }
-    if (unit.unitId === 'mage' && hasJ12) {
-      overloadStacks += 1;
-      detailParts.push(`超载层+1(${overloadStacks})`);
+    if (unit.unitId === 'mage') {
+      if (hasJ35) {
+        dChips += 25;
+        detailParts.push('魔方+25筹');
+      }
+      if (hasJ12) {
+        overloadStacks += 1;
+        detailParts.push(`超载层+1(${overloadStacks})`);
+      }
+    }
+    if (unit.unitId === 'banner' && hasJ23) {
+      dChips += 20;
+      dMult += 3;
+      detailParts.push('军鼓+20筹/+3倍');
     }
 
     chips += dChips;
@@ -253,10 +372,13 @@ export function resolveCombatRound(
     });
   }
 
-  // 2. 小丑牌严格从左到右逐张点亮结算
+  // 2. 小丑牌严格从左到右逐张点亮（基于注册表 JOKER_EFFECTS）
   const countByUnit: Record<string, number> = {};
   let maxLv = 0;
   let maxDevour = 0;
+  let totalDevour = 0;
+  let totalImprints = 0;
+  let promotedCount = 0;
   let occupiedCount = 0;
 
   for (const u of state.army) {
@@ -265,9 +387,13 @@ export function resolveCombatRound(
     countByUnit[u.unitId] = (countByUnit[u.unitId] ?? 0) + 1;
     if (u.level > maxLv) maxLv = u.level;
     if (u.devourCount > maxDevour) maxDevour = u.devourCount;
+    totalDevour += u.devourCount;
+    totalImprints += u.imprints?.length ?? 0;
+    if (u.promotionId) promotedCount += 1;
   }
   const distinctUnitTypes = Object.keys(countByUnit).length;
   const hasThreeSame = Object.values(countByUnit).some((c) => c >= 3);
+  let leftEffectiveCount = 0;
 
   state.jokers.forEach((jokerInst, jIdx) => {
     const jDef = JOKERS_MAP[jokerInst.jokerId];
@@ -290,173 +416,49 @@ export function resolveCombatRound(
         multAfter: mult,
         shieldAfter: shield,
         enemyHpAfter: enemyHp,
-        armyHpAfter: armyHp
+        armyHpAfter: armyHp,
+        impactLevel: 'normal'
       });
       return;
     }
 
-    let dChips = 0;
-    let dAddMult = 0;
-    let mMult = 1;
-    let detail = '就绪';
+    const handler = JOKER_EFFECTS[jokerInst.jokerId];
+    if (!handler) return;
 
-    switch (jokerInst.jokerId) {
-      case 'J01': {
-        detail = '重盾兵种已获 +40筹/+15盾 加成';
-        break;
-      }
-      case 'J02': {
-        dChips = shield * 2;
-        chips += dChips;
-        detail = `护盾转筹码 +${dChips}（格挡后再反震）`;
-        break;
-      }
-      case 'J03': {
-        if (shield >= 100) {
-          mMult = 2.0;
-          mult = round2(mult * 2.0);
-          detail = `护盾 ${shield} ≥ 100，触发 ×2.0！`;
-        } else {
-          detail = `当前护盾 ${shield} < 100（回合末保留50%盾）`;
-        }
-        break;
-      }
-      case 'J04': {
-        if (hasThreeSame) {
-          mMult = 1.5;
-          mult = round2(mult * 1.5);
-          detail = '同兵种 ≥3，总倍率 ×1.5！';
-        } else {
-          detail = '游侠已触发齐射 +3 倍率';
-        }
-        break;
-      }
-      case 'J05': {
-        if (occupiedCount === 5) {
-          const added = Math.floor(chips * 0.5);
-          dChips = added;
-          chips += added;
-          dAddMult = distinctUnitTypes * 3;
-          mult = round2(mult + dAddMult);
-          detail = `5席满阵！筹码+50%(+${added})，${distinctUnitTypes}兵种+${dAddMult}倍`;
-        } else {
-          detail = `当前 ${occupiedCount}/5 席未满`;
-        }
-        break;
-      }
-      case 'J06': {
-        detail = '已驱动最左 2 名兵种二次冲锋';
-        break;
-      }
-      case 'J07': {
-        if (jokerInst.stacks > 0) {
-          dAddMult = jokerInst.stacks;
-          mult = round2(mult + dAddMult);
-          detail = `吞噬成长 +${dAddMult} 倍率`;
-        } else {
-          detail = '暂未吞噬叠层';
-        }
-        break;
-      }
-      case 'J08': {
-        if (maxLv > 2) {
-          mMult = round2(1 + (maxLv - 2) * 0.35);
-          mult = round2(mult * mMult);
-          detail = `最高 Lv${maxLv}，触发 ×${mMult}！`;
-        } else {
-          detail = '需兵种达到 Lv3 以上激活';
-        }
-        break;
-      }
-      case 'J09': {
-        const tiers = Math.floor(maxDevour / 5);
-        if (tiers > 0) {
-          mMult = round2(Math.pow(1.5, tiers));
-          mult = round2(mult * mMult);
-          detail = `最高 ${maxDevour} 层吞噬(${tiers}阶)，×${mMult}！`;
-        } else {
-          detail = `最高吞噬 ${maxDevour}/5 层未激活`;
-        }
-        break;
-      }
-      case 'J10': {
-        const n = state.runStats.totalNudgesUsed;
-        if (n > 0) {
-          dChips = 15 * n;
-          dAddMult = n;
-          chips += dChips;
-          mult = round2(mult + dAddMult);
-          detail = `已微移 ${n} 次：+${dChips}筹 +${dAddMult}倍`;
-        } else {
-          detail = '尚未使用过微移';
-        }
-        break;
-      }
-      case 'J11': {
-        const bonus = Math.min(40, Math.floor(state.gold / 20) * 4);
-        if (bonus > 0) {
-          dAddMult = bonus;
-          mult = round2(mult + bonus);
-          detail = `持有 ${state.gold}💰 → +${bonus} 倍率`;
-        } else {
-          detail = '军费不足 20💰';
-        }
-        break;
-      }
-      case 'J12': {
-        if (overloadStacks > 0) {
-          mMult = round2(1 + overloadStacks * 0.5);
-          mult = round2(mult * mMult);
-          detail = `法阵超载 ${overloadStacks} 层 → ×${mMult}！`;
-        } else {
-          detail = '场上无🔮奥术炮手叠层';
-        }
-        break;
-      }
-      case 'J13': {
-        const totalIso = jokerInst.stacks + state.actStats.isolationSets;
-        if (totalIso > 0) {
-          dAddMult = totalIso * 2;
-          mult = round2(mult + dAddMult);
-          detail = `孤立 ${totalIso} 组 → +${dAddMult} 倍率`;
-        } else {
-          detail = '本幕尚未完成孤立动作';
-        }
-        break;
-      }
-      case 'J14': {
-        const subs = state.runStats.totalSubstitutesUsed;
-        if (subs > 0) {
-          mMult = round2(1 + subs * 0.4);
-          mult = round2(mult * mMult);
-          detail = `平替 ${subs} 次 → ×${mMult}！`;
-        } else {
-          detail = '本局尚未触发器械平替';
-        }
-        break;
-      }
-      case 'J15': {
-        const prCount = state.runStats.prActionIds.length;
-        if (prCount >= 1) {
-          mMult = round2(2.2 + (prCount - 1) * 0.5);
-          mult = round2(mult * mMult);
-          detail = `已破 ${prCount} 项 PR → ×${mMult}！`;
-        } else {
-          detail = '破任意动作 PR 后激活 ×2.2';
-        }
-        break;
-      }
-      case 'J16': {
-        const n = state.runStats.totalNudgesUsed;
-        if (n > 0) {
-          dChips = 20 * n;
-          chips += dChips;
-          detail = `已解锁透视，微移 ${n} 次 → +${dChips} 筹码`;
-        } else {
-          detail = '已解锁上下格透视！';
-        }
-        break;
-      }
+    const out = handler({
+      state,
+      jokerInst,
+      jokerIndex: jIdx,
+      round,
+      chips,
+      mult,
+      shield,
+      armyHp,
+      armyMaxHp: session.armyMaxHp,
+      overloadStacks,
+      occupiedCount,
+      distinctUnitTypes,
+      hasThreeSame,
+      maxLv,
+      maxDevour,
+      totalDevour,
+      totalImprints,
+      promotedCount,
+      leftEffectiveCount,
+      isJokerActive
+    });
+
+    chips += out.deltaChips;
+    shield += out.deltaShield;
+    mult = round2(mult + out.deltaAddMult);
+    if (out.multiplyMult > 1) {
+      mult = round2(mult * out.multiplyMult);
+    }
+    if (out.damageSelf > 0) {
+      armyHp = Math.max(1, armyHp - out.damageSelf);
+    }
+    if (out.contributed) {
+      leftEffectiveCount += 1;
     }
 
     steps.push({
@@ -464,20 +466,20 @@ export function resolveCombatRound(
       sourceType: 'joker',
       slotIndex: jIdx,
       label: `${jDef.icon}${jDef.name}`,
-      detail,
-      deltaChips: dChips,
-      deltaAddMult: dAddMult,
-      multiplyMult: mMult,
-      deltaShield: 0,
+      detail: out.detail,
+      deltaChips: out.deltaChips,
+      deltaAddMult: out.deltaAddMult,
+      multiplyMult: out.multiplyMult,
+      deltaShield: out.deltaShield,
       damageEnemy: 0,
-      damageSelf: 0,
+      damageSelf: out.damageSelf,
       chipsAfter: chips,
       multAfter: mult,
       shieldAfter: shield,
       enemyHpAfter: enemyHp,
       armyHpAfter: armyHp,
-      isHighlight: mMult > 1 || dAddMult >= 6,
-      impactLevel: mMult > 1 ? 'mult' : 'normal'
+      isHighlight: out.isHighlight,
+      impactLevel: out.multiplyMult > 1 ? 'mult' : 'normal'
     });
   });
 
@@ -542,13 +544,15 @@ export function resolveCombatRound(
     impactLevel: 'boom'
   });
 
-  // 5. 若敌人未死，敌方发动反击 + 检测 J02 反震伤
+  // 5. 若敌人未死，敌方发动反击 + 检测 J02 反震伤 + J18 无伤叠层
+  let j18Growth = 0;
   if (enemyHp > 0) {
     let enemyAtk = wave.atk;
+    const asc = getAscensionConfig(state.ascension);
     if (wave.bossMechanic === 'act1_heavy_r2' && round === 2) {
-      enemyAtk = 65;
+      enemyAtk = Math.round(65 * asc.enemyAtkMult);
     } else if (wave.bossMechanic === 'act3_three_phases' && round === 2) {
-      enemyAtk = 165;
+      enemyAtk = Math.round(165 * asc.enemyAtkMult);
     }
 
     const blocked = Math.min(shield, enemyAtk);
@@ -556,6 +560,10 @@ export function resolveCombatRound(
     const shieldBeforeCounter = shield;
     const shieldRemainingAfterHit = Math.max(0, shield - enemyAtk);
     armyHp = Math.max(0, armyHp - hpLost);
+
+    if (hpLost === 0 && enemyAtk > 0) {
+      j18Growth = 1;
+    }
 
     steps.push({
       id: makeUid('step'),
@@ -613,8 +621,18 @@ export function resolveCombatRound(
   // 6. 判断胜利 / 进入下一回合 / 软败北
   let status: CombatSession['status'] = 'READY';
   let nextRound = round;
+  const updatedJokers =
+    j18Growth > 0
+      ? state.jokers.map((j, idx) =>
+          j.jokerId === 'J18' && isJokerActive(idx)
+            ? { ...j, stacks: j.stacks + j18Growth }
+            : j
+        )
+      : state.jokers;
+
   let nextState: GameState = {
     ...state,
+    jokers: updatedJokers,
     runStats: {
       ...state.runStats,
       maxSingleHit: nextMaxSingleHit
@@ -623,6 +641,7 @@ export function resolveCombatRound(
   let isPerfectClear = false;
   let bonusGoldEarned = 0;
   let speedBonusGold = 0;
+  let interestGold = 0;
   let bonusRerollsEarned = 0;
 
   if (enemyHp <= 0) {
@@ -636,13 +655,22 @@ export function resolveCombatRound(
     const perfectReroll = isPerfect ? 1 : 0;
     const eliteReroll = wave.isElite && session.isFirstClear ? 1 : 0;
 
-    // 省抽速通勇气奖（前 4 波且首次通关：每省下 1 杆额外奖 +5💰）
+    let savedSpinsThisWave = 0;
     if (!wave.isBoss && session.isFirstClear) {
-      const savedSpins = Math.max(0, state.waveSpinLimit - state.waveSpinsUsed);
-      speedBonusGold = savedSpins * ECONOMY_CONFIG.speedBonusGoldPerSpin;
+      savedSpinsThisWave = Math.max(
+        0,
+        state.waveSpinLimit - state.waveSpinsUsed
+      );
+      speedBonusGold = savedSpinsThisWave * ECONOMY_CONFIG.speedBonusGoldPerSpin;
     }
 
-    bonusGoldEarned = wave.rewardGold + perfectGold + speedBonusGold;
+    // J31 黄金理财表利息（15%，上限 25）
+    if (state.jokers.some((j) => j.jokerId === 'J31')) {
+      interestGold = Math.min(25, Math.floor(state.gold * 0.15));
+    }
+
+    bonusGoldEarned =
+      wave.rewardGold + perfectGold + speedBonusGold + interestGold;
     bonusRerollsEarned = perfectReroll + eliteReroll;
 
     const healedHp = Math.min(
@@ -652,15 +680,16 @@ export function resolveCombatRound(
     nextState = {
       ...nextState,
       gold: nextState.gold + bonusGoldEarned,
-      freeRerolls: Math.min(
-        3,
-        nextState.freeRerolls + bonusRerollsEarned
-      ),
+      freeRerolls: Math.min(3, nextState.freeRerolls + bonusRerollsEarned),
       armyHp: healedHp,
-      waveAttempted: false
+      waveAttempted: false,
+      runStats: {
+        ...nextState.runStats,
+        totalSavedSpins:
+          nextState.runStats.totalSavedSpins + savedSpinsThisWave
+      }
     };
   } else if (armyHp <= 0 || round >= 3) {
-    // 软败北：撤回备战区补满最低保底血量，并临时追加 +2 杆救场配额，绝不死档
     status = 'DEFEAT';
     nextState = {
       ...nextState,
@@ -695,6 +724,7 @@ export function resolveCombatRound(
       isPerfectClear,
       bonusGoldEarned,
       speedBonusGold,
+      interestGold,
       bonusRerollsEarned
     }
   };

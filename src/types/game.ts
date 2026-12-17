@@ -34,12 +34,26 @@ export interface UnitDef {
   shortDesc: string;
 }
 
+export type PromotionId =
+  | 'shield_paladin'
+  | 'shield_juggernaut'
+  | 'ranger_gatling'
+  | 'ranger_sniper'
+  | 'mage_archmage'
+  | 'mage_chronomancer'
+  | 'banner_marshal'
+  | 'banner_vanguard'
+  | 'devourer_titan'
+  | 'devourer_berserker';
+
 export interface ArmySlotUnit {
   uid: string;
   unitId: UnitId;
   level: number;
   exp: number;
   devourCount: number;
+  imprints: UnitId[];
+  promotionId: PromotionId | null;
 }
 
 export interface SlotLineDef {
@@ -202,12 +216,16 @@ export interface CombatSession {
   isPerfectClear: boolean;
   bonusGoldEarned: number;
   speedBonusGold: number;
+  interestGold: number;
   bonusRerollsEarned: number;
 }
 
 export interface ActStats {
   setsLogged: number;
+  compoundSets: number;
+  machineSets: number;
   isolationSets: number;
+  overperformSets: number;
   substitutesUsed: number;
   subActionIds: string[];
   prActionIds: string[];
@@ -220,7 +238,20 @@ export interface RunStats {
   totalPRCount: number;
   prActionIds: string[];
   totalSpins: number;
+  totalSavedSpins: number;
+  totalOverperformSets: number;
+  totalEmptySpins: number;
+  totalShopRerolls: number;
   maxSingleHit: number;
+}
+
+export interface MetaProgress {
+  unlockedAscension: number;
+  discoveredJokers: string[];
+  discoveredPromotions: PromotionId[];
+  defeatedBosses: string[];
+  totalRunsWon: number;
+  highestSingleHit: number;
 }
 
 export type SlotPhase = 'IDLE' | 'ADJUSTING';
@@ -238,9 +269,11 @@ export interface GameState {
   // 战役进度
   act: 1 | 2 | 3;
   waveIndex: number; // 0..4
+  ascension: number;
   todayPart: TrainingPart | null;
   completedParts: TrainingPart[];
   starterPicked: boolean;
+  pendingPromotionSlot: number | null;
   waveSpinLimit: number;
   waveSpinsUsed: number;
   armyHp: number;

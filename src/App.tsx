@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { BattleTab } from './components/BattleTab';
+import { CodexModal } from './components/CodexModal';
+import { PromotionModal } from './components/PromotionModal';
 import { RelicModal } from './components/RelicModal';
 import { SaveModal } from './components/SaveModal';
 import { ShopModal } from './components/ShopModal';
@@ -9,6 +11,7 @@ import {
   deployPendingUnit,
   devourArmySlotIntoTarget,
   devourPendingUnit,
+  promoteArmyUnit,
   sellArmySlotUnit,
   sellPendingUnit,
   swapArmySlots
@@ -19,6 +22,7 @@ import {
   claimRelicAndStartNextAct,
   pickStarterSquad,
   selectTrainingPart,
+  setExpeditionAscension,
   startNewExpedition
 } from './engine/campaign';
 import {
@@ -30,17 +34,31 @@ import {
   swapJokers
 } from './engine/shop';
 import { nudgeReel, settleSlotSpin, spinSlots } from './engine/slot';
-import { loadSavedState, saveGameState } from './engine/storage';
+import {
+  loadMetaProgress,
+  loadSavedState,
+  saveGameState,
+  saveMetaProgress,
+  syncMetaFromState,
+  unlockAscensionOnVictory
+} from './engine/storage';
 import { recordWorkoutSet } from './engine/workout';
-import { GameState, RelicId, TrainingPart } from './types/game';
+import {
+  GameState,
+  MetaProgress,
+  PromotionId,
+  RelicId,
+  TrainingPart
+} from './types/game';
 
 export default function App() {
   const [state, setState] = useState<GameState>(() => loadSavedState());
+  const [meta, setMeta] = useState<MetaProgress>(() => loadMetaProgress());
   const [activeTab, setActiveTab] = useState<'workout' | 'battle'>('workout');
   const [showShop, setShowShop] = useState(false);
   const [showSave, setShowSave] = useState(false);
+  const [showCodex, setShowCodex] = useState(false);
 
-  // 强视觉反馈状态（闪金飘字、屏震、3秒误点撤回）
   const [flashToken, setFlashToken] = useState(0);
   const [deltas, setDeltas] = useState<{
     gold: number;
@@ -53,9 +71,21 @@ export default function App() {
     label: string;
   } | null>(null);
   const undoTimerRef = useRef<number | null>(null);
+  const victoryRecordedRef = useRef<boolean>(false);
 
   useEffect(() => {
     saveGameState(state);
+    setMeta((prev) => {
+      let updated = syncMetaFromState(prev, state);
+      if (state.runVictory && !victoryRecordedRef.current) {
+        victoryRecordedRef.current = true;
+        updated = unlockAscensionOnVictory(updated, state.ascension);
+      } else if (!state.runVictory) {
+        victoryRecordedRef.current = false;
+      }
+      saveMetaProgress(updated);
+      return updated;
+    });
   }, [state]);
 
   const triggerTopFlash = (gold: number, spins: number, nudges: number) => {
@@ -109,7 +139,6 @@ export default function App() {
   };
 
   const handleSimulateSet = (kind: 'compound' | 'machine' | 'isolation') => {
-    // 居家试玩快速注资（不写入真实 workoutHistory 污染 PR）
     setState((prev) => {
       if (kind === 'compound') {
         return { ...prev, gold: prev.gold + 12, spins: prev.spins + 1 };
@@ -150,6 +179,7 @@ export default function App() {
         onToggleSound={() =>
           setState((s) => ({ ...s, soundEnabled: !s.soundEnabled }))
         }
+        onOpenCodex={() => setShowCodex(true)}
         onOpenSaveModal={() => setShowSave(true)}
       />
 
@@ -157,6 +187,10 @@ export default function App() {
         {activeTab === 'workout' ? (
           <WorkoutTab
             state={state}
+            unlockedAscension={meta.unlockedAscension}
+            onSelectAscension={(asc) =>
+              setState((s) => setExpeditionAscension(s, asc))
+            }
             onSelectPart={(part: TrainingPart) =>
               setState((s) => selectTrainingPart(s, part))
             }
@@ -182,6 +216,10 @@ export default function App() {
         ) : (
           <BattleTab
             state={state}
+            unlockedAscension={meta.unlockedAscension}
+            onSelectAscension={(asc) =>
+              setState((s) => setExpeditionAscension(s, asc))
+            }
             onSelectPart={(part: TrainingPart) =>
               setState((s) => selectTrainingPart(s, part))
             }
@@ -230,7 +268,6 @@ export default function App() {
         )}
       </main>
 
-      {/* 3秒误录撤销 Toast */}
       {undoToast && (
         <div className="toast-bar">
           <span>{undoToast.label}</span>
@@ -244,7 +281,6 @@ export default function App() {
         </div>
       )}
 
-      {/* 底部双 Tab 切换 */}
       <nav className="bottom-tabs">
         <button
           className={`tab-btn ${activeTab === 'workout' ? 'active' : ''}`}
@@ -272,6 +308,13 @@ export default function App() {
         />
       )}
 
+      <PromotionModal
+        state={state}
+        onPromote={(slotIdx: number, promoId: PromotionId) =>
+          setState((s) => promoteArmyUnit(s, slotIdx, promoId))
+        }
+      />
+
       <RelicModal
         state={state}
         onSelectRelic={(rId: RelicId) =>
@@ -282,10 +325,19 @@ export default function App() {
           })
         }
         onNewExpedition={() => {
-          setState((s) => startNewExpedition(s));
+          setState((s) =>
+            startNewExpedition(
+              s,
+              Math.min(5, Math.max(s.ascension, meta.unlockedAscension))
+            )
+          );
           setActiveTab('workout');
         }}
       />
+
+      {showCodex && (
+        <CodexModal meta={meta} onClose={() => setShowCodex(false)} />
+      )}
 
       {showSave && (
         <SaveModal
@@ -293,7 +345,7 @@ export default function App() {
           onClose={() => setShowSave(false)}
           onImportState={(next) => setState(next)}
           onRestartRun={() => {
-            setState((s) => startNewExpedition(s));
+            setState((s) => startNewExpedition(s, s.ascension));
             setActiveTab('workout');
           }}
           onSimulateSet={handleSimulateSet}

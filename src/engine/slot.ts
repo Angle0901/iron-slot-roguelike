@@ -46,6 +46,11 @@ export function getActiveReels(
     reels[2][6] = 'wild';
   }
 
+  // 小丑牌 J30 滚轴磁铁：中列额外加 1 格 ★WILD
+  if (state.jokers.some((j) => j.jokerId === 'J30')) {
+    reels[1][4] = 'wild';
+  }
+
   return reels;
 }
 
@@ -283,11 +288,13 @@ export function settleSlotSpin(state: GameState): {
   let bonusGold = 0;
   let bonusNudge = 0;
   let anvilAdded = 0;
+  let isEmptySpin = false;
   const spawnedUnits: PendingUnitReward[] = [];
 
   if (matches.length === 0) {
     bonusGold = ECONOMY_CONFIG.emptySpinGold;
     anvilAdded = 1;
+    isEmptySpin = true;
   } else {
     const multiBonusLevel = matches.length >= 2 ? 1 : 0;
     const goldBonusLevel = state.spinIsGold ? 1 : 0;
@@ -305,6 +312,16 @@ export function settleSlotSpin(state: GameState): {
       state.jokers.some((j) => j.jokerId === 'J11')
     ) {
       bonusGold += 12;
+    }
+
+    // J30 滚轴磁铁：若本次三连中有含 WILD 参与的连线，额外 +6💰
+    if (
+      state.jokers.some((j) => j.jokerId === 'J30') &&
+      matches.some((m) =>
+        m.coords.some(([r, c]) => grid[r][c] === 'wild')
+      )
+    ) {
+      bonusGold += 6;
     }
 
     for (const m of matches) {
@@ -328,7 +345,11 @@ export function settleSlotSpin(state: GameState): {
     ),
     slotPhase: 'IDLE',
     spinIsGold: false,
-    pendingUnits: [...state.pendingUnits, ...spawnedUnits]
+    pendingUnits: [...state.pendingUnits, ...spawnedUnits],
+    runStats: {
+      ...state.runStats,
+      totalEmptySpins: state.runStats.totalEmptySpins + (isEmptySpin ? 1 : 0)
+    }
   };
 
   return {

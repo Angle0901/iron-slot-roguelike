@@ -1,8 +1,11 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { getAscensionConfig } from '../data/ascension';
 import { JOKERS_MAP } from '../data/jokers';
 import { ECONOMY_CONFIG } from '../data/reels';
 import { RELICS_MAP } from '../data/relics';
 import {
+  IMPRINTS_MAP,
+  PROMOTIONS_MAP,
   StarterSquadDef,
   UNITS_MAP,
   getExpToNextLevel,
@@ -35,9 +38,12 @@ import {
   TrainingPart
 } from '../types/game';
 import { SetupActBanner } from './SetupActBanner';
+import { UnitIcon } from './UnitIcon';
 
 interface BattleTabProps {
   state: GameState;
+  unlockedAscension: number;
+  onSelectAscension: (asc: number) => void;
   onSelectPart: (part: TrainingPart) => void;
   onPickStarter: (squadId: StarterSquadDef['id']) => void;
   onSpin: () => void;
@@ -56,13 +62,15 @@ interface BattleTabProps {
   onTriggerShake: (heavy: boolean) => void;
 }
 
-function symbolIcon(sym: SymbolId): string {
+function symbolPreviewText(sym: SymbolId): string {
   if (sym === 'wild') return '★';
   return UNITS_MAP[sym].icon;
 }
 
 export const BattleTab: React.FC<BattleTabProps> = ({
   state,
+  unlockedAscension,
+  onSelectAscension,
   onSelectPart,
   onPickStarter,
   onSpin,
@@ -80,7 +88,14 @@ export const BattleTab: React.FC<BattleTabProps> = ({
   onCommitCombatResult,
   onTriggerShake
 }) => {
-  const wave = getWaveDef(state.act, state.waveIndex);
+  const rawWave = getWaveDef(state.act, state.waveIndex);
+  const asc = getAscensionConfig(state.ascension);
+  const wave = {
+    ...rawWave,
+    hp: Math.round(rawWave.hp * asc.enemyHpMult),
+    atk: Math.round(rawWave.atk * asc.enemyAtkMult)
+  };
+
   const reels = useMemo(() => getActiveReels(state), [state]);
   const windows = useMemo(
     () => [
@@ -109,12 +124,10 @@ export const BattleTab: React.FC<BattleTabProps> = ({
   const remainingWaveSpins = getRemainingWaveSpins(state);
   const isBossWave = state.waveIndex >= 4;
 
-  // 选中兵种 / 喂给队友模式 / 选中小丑牌
   const [selectedArmyIdx, setSelectedArmyIdx] = useState<number | null>(null);
   const [devourSourceIdx, setDevourSourceIdx] = useState<number | null>(null);
   const [selectedJokerIdx, setSelectedJokerIdx] = useState<number | null>(null);
 
-  // 老虎机逐列滚动动画状态
   const [colSpinning, setColSpinning] = useState<[boolean, boolean, boolean]>([
     false,
     false,
@@ -126,7 +139,6 @@ export const BattleTab: React.FC<BattleTabProps> = ({
     false
   ]);
 
-  // 战斗会话与变速连跳动画状态
   const [combat, setCombat] = useState<CombatSession | null>(null);
   const [animatingSteps, setAnimatingSteps] = useState<CombatStepEvent[]>([]);
   const [animStepCursor, setAnimStepCursor] = useState<number>(-1);
@@ -154,6 +166,8 @@ export const BattleTab: React.FC<BattleTabProps> = ({
       <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
         <SetupActBanner
           state={state}
+          unlockedAscension={unlockedAscension}
+          onSelectAscension={onSelectAscension}
           onSelectPart={onSelectPart}
           onPickStarter={onPickStarter}
         />
@@ -164,7 +178,6 @@ export const BattleTab: React.FC<BattleTabProps> = ({
   const currentPending = state.pendingUnits[0] ?? null;
   const isReelAnimating = colSpinning[0] || colSpinning[1] || colSpinning[2];
 
-  // 触发三列错峰停转的老虎机拉杆
   const handleSpinWithAnim = () => {
     if (isReelAnimating) return;
     onSpin();
@@ -201,7 +214,6 @@ export const BattleTab: React.FC<BattleTabProps> = ({
     });
   };
 
-  // 单列盲推/微移 + 轻微拨轮弹跳
   const handleNudgeWithAnim = (col: 0 | 1 | 2, dir: -1 | 1) => {
     if (isReelAnimating) return;
     onNudge(col, dir);
@@ -221,7 +233,6 @@ export const BattleTab: React.FC<BattleTabProps> = ({
     spinTimersRef.current.push(t);
   };
 
-  // 进入战斗状态
   const handleStartCombat = () => {
     setSelectedArmyIdx(null);
     setDevourSourceIdx(null);
@@ -238,7 +249,6 @@ export const BattleTab: React.FC<BattleTabProps> = ({
     setAnimStepCursor(-1);
   };
 
-  // 执行单回合冲锋 + 变速连跳 + 顿帧核爆演出
   const handleRunRound = (fastSkip: boolean = false) => {
     if (!combat || combat.status !== 'READY') return;
     const { nextState, nextSession } = resolveCombatRound(state, combat);
@@ -306,8 +316,7 @@ export const BattleTab: React.FC<BattleTabProps> = ({
         playChipPop(state.soundEnabled, idx);
       }
 
-      // 变速连跳节奏：前两步慢(320ms) -> 递进提速 -> ×倍率顿帧(380ms) -> 合击停顿(320ms)
-      let nextDelay = idx < 2 ? 310 : idx < 5 ? 225 : 155;
+      let nextDelay = idx < 2 ? 300 : idx < 5 ? 215 : 150;
       if (st.impactLevel === 'mult') {
         nextDelay = 380;
       } else if (st.impactLevel === 'boom') {
@@ -320,12 +329,10 @@ export const BattleTab: React.FC<BattleTabProps> = ({
     runStep(0);
   };
 
-  // 点击军团格（待上阵分配 OR 喂给队友目标选择 OR 换位）
   const handleArmySlotClick = (slotIdx: number) => {
     if (combat) return;
     const targetUnit = state.army[slotIdx];
 
-    // 1. 若正处于待分配新兵状态
     if (currentPending) {
       if (!targetUnit) {
         onDeployPending(currentPending.uid, slotIdx);
@@ -335,7 +342,6 @@ export const BattleTab: React.FC<BattleTabProps> = ({
       return;
     }
 
-    // 2. 若正处于「喂给队友」选择目标状态
     if (devourSourceIdx !== null) {
       if (slotIdx === devourSourceIdx) {
         setDevourSourceIdx(null);
@@ -349,7 +355,6 @@ export const BattleTab: React.FC<BattleTabProps> = ({
       return;
     }
 
-    // 3. 普通点击选中 / 互换位置
     if (selectedArmyIdx === null) {
       if (targetUnit) setSelectedArmyIdx(slotIdx);
       return;
@@ -364,7 +369,6 @@ export const BattleTab: React.FC<BattleTabProps> = ({
     setSelectedArmyIdx(null);
   };
 
-  // 点击小丑牌槽位（左右调序 / 查看详情）
   const handleJokerSlotClick = (idx: number) => {
     if (combat) return;
     if (selectedJokerIdx === null) {
@@ -432,7 +436,7 @@ export const BattleTab: React.FC<BattleTabProps> = ({
           </span>
           <span
             className="tabular"
-            style={{ fontSize: 12, color: '#f87171', fontWeight: 700 }}
+            style={{ fontSize: 12, color: '#fb7185', fontWeight: 800 }}
           >
             ⚔️反击 {wave.atk}
           </span>
@@ -448,8 +452,8 @@ export const BattleTab: React.FC<BattleTabProps> = ({
               zIndex: 2,
               textAlign: 'center',
               fontSize: 11,
-              fontWeight: 800,
-              lineHeight: '16px',
+              fontWeight: 900,
+              lineHeight: '17px',
               textShadow: '0 1px 2px #000'
             }}
           >
@@ -458,7 +462,7 @@ export const BattleTab: React.FC<BattleTabProps> = ({
         </div>
 
         {wave.mechanicDesc && (
-          <div style={{ fontSize: 11, color: '#fca5a5', marginTop: 4 }}>
+          <div style={{ fontSize: 11, color: '#fda4af', marginTop: 4 }}>
             ⚠️ {wave.mechanicDesc}
           </div>
         )}
@@ -516,7 +520,7 @@ export const BattleTab: React.FC<BattleTabProps> = ({
         </div>
       </div>
 
-      {/* 2. 中部核心区：非战斗态=3×3老虎机；战斗态=筹码×倍率连跳冲锋 */}
+      {/* 2. 中部核心区：非战斗态=暗黑霓虹老虎机；战斗态=筹码×倍率连跳冲锋 */}
       {combat ? (
         <div className="combat-banner">
           <div
@@ -524,7 +528,7 @@ export const BattleTab: React.FC<BattleTabProps> = ({
               display: 'flex',
               justifyContent: 'space-between',
               fontSize: 12,
-              color: '#9ca3af'
+              color: '#94a3b8'
             }}
           >
             <span className="tabular">第 {combat.round} / 3 回合冲锋</span>
@@ -539,7 +543,6 @@ export const BattleTab: React.FC<BattleTabProps> = ({
             <div className={`mult-box ${multTierClass}`}>{animMult}</div>
           </div>
 
-          {/* 焦点爆发提示（乘区顿帧 / 伤害砸落） */}
           <div style={{ minHeight: 34, marginBottom: 6 }}>
             {activeStep && activeStep.impactLevel === 'mult' ? (
               <div key={activeStep.id} className="burst-focus-tag">
@@ -550,18 +553,21 @@ export const BattleTab: React.FC<BattleTabProps> = ({
                 💥 -{activeStep.damageEnemy.toLocaleString()} !
               </div>
             ) : activeStep ? (
-              <div style={{ fontSize: 12, color: '#e5e7eb', fontWeight: 700 }}>
+              <div style={{ fontSize: 12, color: '#e2e8f0', fontWeight: 700 }}>
                 {activeStep.label}：{activeStep.detail}
               </div>
             ) : combat.status === 'VICTORY' ? (
-              <div style={{ fontSize: 13, color: '#4ade80', fontWeight: 800 }}>
+              <div style={{ fontSize: 12, color: '#4ade80', fontWeight: 800 }}>
                 🎉 击破成功！共获 +{combat.bonusGoldEarned}💰
                 {combat.speedBonusGold > 0
-                  ? `（含省抽速通 +${combat.speedBonusGold}💰！）`
+                  ? `（速通 +${combat.speedBonusGold}💰）`
+                  : ''}
+                {combat.interestGold > 0
+                  ? `（利息 +${combat.interestGold}💰）`
                   : ''}
                 {combat.isPerfectClear ? ' · 完美首杀！' : ''}
                 {lastSlamDamage
-                  ? ` · 终结一击 ${lastSlamDamage.toLocaleString()}`
+                  ? ` · 终结 ${lastSlamDamage.toLocaleString()}`
                   : ''}
               </div>
             ) : combat.status === 'DEFEAT' ? (
@@ -569,7 +575,7 @@ export const BattleTab: React.FC<BattleTabProps> = ({
                 ⚠️ 未击破！已保底撤回备战，并额外解锁 +2 杆救场配额
               </div>
             ) : (
-              <div style={{ fontSize: 12, color: '#9ca3af' }}>
+              <div style={{ fontSize: 12, color: '#94a3b8' }}>
                 点击下方冲锋，依次引爆军团与小丑牌倍率！
               </div>
             )}
@@ -622,28 +628,32 @@ export const BattleTab: React.FC<BattleTabProps> = ({
           )}
         </div>
       ) : (
-        <div className="box slot-shell">
-          {/* 本波配额 & 省抽速通提示 */}
-          <div
-            className="tabular"
-            style={{
-              display: 'flex',
-              justifyContent: 'space-between',
-              fontSize: 11,
-              color: isBossWave ? '#facc15' : '#93c5fd',
-              fontWeight: 700
-            }}
-          >
-            <span>
-              {isBossWave
-                ? '🔥 Boss 决战：解除限制，剩余拉杆可 All-In！'
-                : `本波配额 ${state.waveSpinsUsed}/${state.waveSpinLimit} 杆`}
-            </span>
-            {!isBossWave && potentialSpeedBonus > 0 && (
-              <span style={{ color: '#4ade80' }}>
-                现开战省 {remainingWaveSpins} 杆奖 +{potentialSpeedBonus}💰
+        <div className="slot-cabinet">
+          {/* 街机顶灯与配额提示 */}
+          <div className="cabinet-lights">
+            <span className="light-dot" />
+            <div
+              className="tabular"
+              style={{
+                display: 'flex',
+                gap: 8,
+                fontSize: 11,
+                color: isBossWave ? '#facc15' : '#93c5fd',
+                fontWeight: 800
+              }}
+            >
+              <span>
+                {isBossWave
+                  ? '🔥 BOSS决战·不限次All-In'
+                  : `配额 ${state.waveSpinsUsed}/${state.waveSpinLimit} 杆`}
               </span>
-            )}
+              {!isBossWave && potentialSpeedBonus > 0 && (
+                <span style={{ color: '#4ade80' }}>
+                  省{remainingWaveSpins}杆+{potentialSpeedBonus}💰
+                </span>
+              )}
+            </div>
+            <span className="light-dot" />
           </div>
 
           <div className="slot-columns">
@@ -688,7 +698,7 @@ export const BattleTab: React.FC<BattleTabProps> = ({
                     }
                   >
                     <span>↓</span>
-                    <span>{canPeek ? symbolIcon(win[0]) : '?'}</span>
+                    <span>{canPeek ? symbolPreviewText(win[0]) : '?'}</span>
                   </button>
 
                   {[0, 1, 2].map((row) => {
@@ -701,7 +711,11 @@ export const BattleTab: React.FC<BattleTabProps> = ({
                           sym === 'wild' ? 'wild' : ''
                         }`}
                       >
-                        <span>{isSpin ? '🎲' : symbolIcon(sym)}</span>
+                        {isSpin ? (
+                          <span style={{ fontSize: 18 }}>⚡</span>
+                        ) : (
+                          <UnitIcon symbol={sym} size={26} />
+                        )}
                       </div>
                     );
                   })}
@@ -719,14 +733,13 @@ export const BattleTab: React.FC<BattleTabProps> = ({
                     }
                   >
                     <span>↑</span>
-                    <span>{canPeek ? symbolIcon(win[4]) : '?'}</span>
+                    <span>{canPeek ? symbolPreviewText(win[4]) : '?'}</span>
                   </button>
                 </div>
               );
             })}
           </div>
 
-          {/* 盘面操作条 */}
           <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
             {state.slotPhase === 'IDLE' ? (
               <>
@@ -758,7 +771,7 @@ export const BattleTab: React.FC<BattleTabProps> = ({
                   style={{
                     flex: 1,
                     fontSize: 11,
-                    color: '#9ca3af',
+                    color: '#94a3b8',
                     textAlign: 'center'
                   }}
                 >
@@ -780,17 +793,16 @@ export const BattleTab: React.FC<BattleTabProps> = ({
                     ? `✅ 结算 ${matches.length} 条连线（${matches
                         .map((m) => UNITS_MAP[m.unitId].icon)
                         .join(' ')}）`
-                    : `结算空转 (+${ECONOMY_CONFIG.emptySpinGold}💰 +1铁砧 · 剩余↕️${state.nudges})`}
+                    : `结算空转 (+${ECONOMY_CONFIG.emptySpinGold}💰 +1铁砧 · ↕️${state.nudges})`}
               </button>
             )}
           </div>
 
-          {/* 待分配召唤兵种指示条 */}
           {currentPending && (
             <div
               className="box"
               style={{
-                background: '#1e293b',
+                background: '#172033',
                 borderColor: '#facc15',
                 display: 'flex',
                 justifyContent: 'space-between',
@@ -799,11 +811,13 @@ export const BattleTab: React.FC<BattleTabProps> = ({
                 padding: '6px 8px'
               }}
             >
-              <div style={{ fontSize: 12, fontWeight: 700 }}>
-                新兵 {UNITS_MAP[currentPending.unitId].icon}{' '}
-                {UNITS_MAP[currentPending.unitId].name} Lv{currentPending.level}
-                <span style={{ color: '#facc15', marginLeft: 4 }}>
-                  (点下方空席上阵 / 点兵吞噬)
+              <div style={{ fontSize: 12, fontWeight: 700, display: 'flex', alignItems: 'center', gap: 5 }}>
+                <UnitIcon symbol={currentPending.unitId} size={18} />
+                <span>
+                  {UNITS_MAP[currentPending.unitId].name} Lv{currentPending.level}
+                  <span style={{ color: '#facc15', marginLeft: 4 }}>
+                    (点空席上阵 / 点兵吞噬烙印)
+                  </span>
                 </span>
               </div>
               <button
@@ -826,14 +840,14 @@ export const BattleTab: React.FC<BattleTabProps> = ({
             justifyContent: 'space-between',
             alignItems: 'center',
             fontSize: 11,
-            color: devourSourceIdx !== null ? '#fb923c' : '#9ca3af',
+            color: devourSourceIdx !== null ? '#fb923c' : '#94a3b8',
             marginBottom: 4
           }}
         >
           {devourSourceIdx !== null ? (
             <>
               <span style={{ fontWeight: 800 }}>
-                🍖 请点选要喂给哪位队友（点亮橙框目标）
+                🍖 请点选要喂给哪位队友（顺便烙印印记）
               </span>
               <button
                 className="icon-btn"
@@ -882,6 +896,7 @@ export const BattleTab: React.FC<BattleTabProps> = ({
           {state.army.map((u, idx) => {
             const def = u ? UNITS_MAP[u.unitId] : null;
             const stats = u ? getUnitDisplayStats(u) : null;
+            const promo = u?.promotionId ? PROMOTIONS_MAP[u.promotionId] : null;
             const isPop =
               activeStep?.sourceType === 'unit' && activeStep.slotIndex === idx;
             const isMultPop = isPop && activeStep?.impactLevel === 'mult';
@@ -894,10 +909,12 @@ export const BattleTab: React.FC<BattleTabProps> = ({
               <div
                 key={idx}
                 className={`unit-card ${!u ? 'empty' : ''} ${
-                  isSelected ? 'selected' : ''
-                } ${currentPending ? 'target-hint' : ''} ${
-                  isDevourTarget ? 'devour-target' : ''
-                } ${isMultPop ? 'popping-mult' : isPop ? 'popping' : ''}`}
+                  promo ? 'promoted' : ''
+                } ${isSelected ? 'selected' : ''} ${
+                  currentPending ? 'target-hint' : ''
+                } ${isDevourTarget ? 'devour-target' : ''} ${
+                  isMultPop ? 'popping-mult' : isPop ? 'popping' : ''
+                }`}
                 onClick={() => handleArmySlotClick(idx)}
               >
                 {isPop && activeStep && (
@@ -913,15 +930,26 @@ export const BattleTab: React.FC<BattleTabProps> = ({
                 )}
                 {u && def && stats ? (
                   <>
-                    <span style={{ fontSize: 19 }}>{def.icon}</span>
-                    <span className="tabular" style={{ fontWeight: 800 }}>
-                      Lv{u.level}
+                    <UnitIcon
+                      symbol={u.unitId}
+                      size={22}
+                      promoted={promo !== null}
+                    />
+                    <span
+                      className="tabular"
+                      style={{
+                        fontWeight: 800,
+                        color: promo ? '#fde047' : '#f8fafc',
+                        fontSize: 10.5
+                      }}
+                    >
+                      {promo ? promo.shortTag : `Lv${u.level}`}
                       {u.devourCount > 0 ? `·吞${u.devourCount}` : ''}
                     </span>
                     <span
                       className="tabular"
                       style={{
-                        fontSize: 9.5,
+                        fontSize: 9,
                         color: isDevourTarget ? '#fdba74' : '#cbd5e1',
                         textAlign: 'center',
                         lineHeight: 1.1
@@ -929,9 +957,18 @@ export const BattleTab: React.FC<BattleTabProps> = ({
                     >
                       {isDevourTarget ? '喂给TA' : stats.summaryText}
                     </span>
-                    {!isDevourTarget && (
-                      <span style={{ fontSize: 9, color: '#6b7280' }}>
-                        经验 {u.exp}/{nextNeed}
+                    {u.imprints && u.imprints.length > 0 && !isDevourTarget && (
+                      <div className="imprint-row">
+                        {u.imprints.map((impId, i) => (
+                          <span key={i} title={IMPRINTS_MAP[impId].name}>
+                            {IMPRINTS_MAP[impId].icon}
+                          </span>
+                        ))}
+                      </div>
+                    )}
+                    {!isDevourTarget && !promo && (
+                      <span style={{ fontSize: 8.5, color: '#64748b' }}>
+                        {u.exp}/{nextNeed}
                       </span>
                     )}
                   </>
@@ -950,21 +987,33 @@ export const BattleTab: React.FC<BattleTabProps> = ({
           devourSourceIdx === null && (
             <div style={{ fontSize: 11, color: '#93c5fd', marginTop: 4 }}>
               {UNITS_MAP[state.army[selectedArmyIdx]!.unitId].icon}{' '}
-              {UNITS_MAP[state.army[selectedArmyIdx]!.unitId].name}：
-              {UNITS_MAP[state.army[selectedArmyIdx]!.unitId].shortDesc}
-              （点另一格换位，或点右上「喂给队友」再选目标）
+              {state.army[selectedArmyIdx]!.promotionId
+                ? `${
+                    PROMOTIONS_MAP[state.army[selectedArmyIdx]!.promotionId!]
+                      .name
+                  }：${
+                    PROMOTIONS_MAP[state.army[selectedArmyIdx]!.promotionId!]
+                      .desc
+                  }`
+                : `${UNITS_MAP[state.army[selectedArmyIdx]!.unitId].name}：${
+                    UNITS_MAP[state.army[selectedArmyIdx]!.unitId].shortDesc
+                  }`}
+              {state.army[selectedArmyIdx]!.imprints.length > 0 &&
+                ` ｜ 印记: ${state.army[selectedArmyIdx]!.imprints
+                  .map((id) => IMPRINTS_MAP[id].name)
+                  .join('·')}`}
             </div>
           )}
       </div>
 
-      {/* 4. 小丑牌槽位 + Boss 遗物 */}
+      {/* 4. 小丑扑克卡槽 + Boss 遗物 */}
       <div className="box" style={{ padding: '7px 8px' }}>
         <div
           style={{
             display: 'flex',
             justifyContent: 'space-between',
             fontSize: 11,
-            color: '#9ca3af',
+            color: '#94a3b8',
             marginBottom: 4
           }}
         >
@@ -1003,11 +1052,11 @@ export const BattleTab: React.FC<BattleTabProps> = ({
             return (
               <div
                 key={idx}
-                className={`unit-card ${!inst ? 'empty' : ''} ${
-                  isSelected ? 'selected' : ''
-                } ${isMultPop ? 'popping-mult' : isPop ? 'popping' : ''} ${
-                  isLocked ? 'locked' : ''
-                }`}
+                className={`joker-card ${
+                  !inst ? 'empty' : `rarity-${def?.rarity ?? 'common'}`
+                } ${isSelected ? 'selected' : ''} ${
+                  isMultPop ? 'popping-mult' : isPop ? 'popping' : ''
+                } ${isLocked ? 'locked' : ''}`}
                 onClick={() => inst && handleJokerSlotClick(idx)}
               >
                 {isPop && activeStep && (
@@ -1023,13 +1072,13 @@ export const BattleTab: React.FC<BattleTabProps> = ({
                 )}
                 {inst && def ? (
                   <>
-                    <span style={{ fontSize: 19 }}>
+                    <span style={{ fontSize: 20 }}>
                       {isLocked ? '🔒' : def.icon}
                     </span>
                     <span
                       style={{
                         fontSize: 10,
-                        fontWeight: 700,
+                        fontWeight: 800,
                         textAlign: 'center',
                         lineHeight: 1.1
                       }}

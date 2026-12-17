@@ -12,6 +12,7 @@ interface TopBarProps {
   flashToken: number;
   deltas: { gold: number; spins: number; nudges: number } | null;
   onToggleSound: () => void;
+  onOpenCodex: () => void;
   onOpenSaveModal: () => void;
 }
 
@@ -20,6 +21,7 @@ export const TopBar: React.FC<TopBarProps> = ({
   flashToken,
   deltas,
   onToggleSound,
+  onOpenCodex,
   onOpenSaveModal
 }) => {
   const [elapsedSec, setElapsedSec] = useState(0);
@@ -50,7 +52,10 @@ export const TopBar: React.FC<TopBarProps> = ({
       className={`top-bar ${flashToken > 0 ? 'flash' : ''}`}
     >
       <div className="act-pill tabular">
-        A{state.act}·{partText} W{state.waveIndex + 1}/5
+        M{state.act}·{partText} {state.waveIndex + 1}/5
+        {state.ascension > 0 && (
+          <span className="asc-badge">A{state.ascension}</span>
+        )}
       </div>
 
       <div className="resource-row tabular">
@@ -63,7 +68,7 @@ export const TopBar: React.FC<TopBarProps> = ({
         <span className="res-chip" style={{ color: '#4ade80' }}>
           🎰{totalSpins}
           {state.goldSpins > 0 && (
-            <span style={{ color: '#facc15', fontSize: 11 }}>
+            <span style={{ color: '#facc15', fontSize: 10 }}>
               (金{state.goldSpins})
             </span>
           )}
@@ -81,7 +86,7 @@ export const TopBar: React.FC<TopBarProps> = ({
           <span
             style={{
               fontSize: 11,
-              color: elapsedSec >= 90 ? '#facc15' : '#9ca3af'
+              color: elapsedSec >= 90 ? '#facc15' : '#94a3b8'
             }}
           >
             ⏱{mins}:{secs}
@@ -89,11 +94,14 @@ export const TopBar: React.FC<TopBarProps> = ({
         )}
       </div>
 
-      <div style={{ display: 'flex', gap: 4 }}>
+      <div style={{ display: 'flex', gap: 3 }}>
+        <button className="icon-btn" onClick={onOpenCodex} title="铁馆图鉴">
+          📖
+        </button>
         <button
           className="icon-btn"
           onClick={onToggleSound}
-          title="切换极简合成音效（默认关闭以免抢占后台音乐）"
+          title="切换街机合成音效（默认静音以免抢占后台音乐）"
         >
           {state.soundEnabled ? '🔊' : '🔇'}
         </button>
