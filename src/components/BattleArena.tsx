@@ -1,12 +1,15 @@
 import React from 'react';
-import { getWaveEnemySpriteId } from '../assets/pixelSprites';
+import {
+  ARENA_BG_URL,
+  UNIT_ART_MAP,
+  getWaveEnemyArt
+} from '../assets/artAssets';
 import {
   ArmySlotUnit,
   CombatSession,
   CombatStepEvent,
   WaveDef
 } from '../types/game';
-import { PixelSprite } from './PixelSprite';
 
 interface BattleArenaProps {
   act: 1 | 2 | 3;
@@ -27,11 +30,11 @@ interface BattleArenaProps {
 
 /** 5 个出战席位的舞台站位坐标（左侧阵地，前后错落排开） */
 const ALLY_POSITIONS: { leftPct: number; bottomPx: number }[] = [
-  { leftPct: 6, bottomPx: 14 },
-  { leftPct: 16, bottomPx: 30 },
-  { leftPct: 24, bottomPx: 11 },
-  { leftPct: 33, bottomPx: 27 },
-  { leftPct: 40, bottomPx: 13 }
+  { leftPct: 3, bottomPx: 10 },
+  { leftPct: 12, bottomPx: 22 },
+  { leftPct: 21, bottomPx: 10 },
+  { leftPct: 30, bottomPx: 22 },
+  { leftPct: 39, bottomPx: 10 }
 ];
 
 export const BattleArena: React.FC<BattleArenaProps> = ({
@@ -50,8 +53,7 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
   onOpenShop,
   onStartCombat
 }) => {
-  const enemySpriteId = getWaveEnemySpriteId(act, waveIndex);
-  const enemySize = wave.isBoss ? 72 : wave.isElite ? 58 : 50;
+  const enemyArt = getWaveEnemyArt(act, waveIndex);
   const enemyPct = Math.max(
     0,
     Math.min(100, (enemyHp / Math.max(1, enemyMaxHp)) * 100)
@@ -88,35 +90,63 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
 
   return (
     <div className="arena-wrap">
-      {/* 2D 像素地下城对打舞台 */}
-      <div className={`pixel-stage ${isBigBoom ? 'stage-flash' : ''}`}>
-        {/* 远景铁馆钢架与砖墙剪影 */}
-        <div className="stage-backdrop" />
-        <div className="stage-floor" />
+      {/* 手绘墨线哥特铁馆对打舞台 */}
+      <div className={`ink-stage ${isBigBoom ? 'stage-flash' : ''}`}>
+        <img
+          className="stage-bg-img"
+          src={ARENA_BG_URL}
+          alt=""
+          draggable={false}
+        />
+        <div className="stage-vignette" />
 
-        {/* 舞台顶部 HUD：波次名 + 敌方血条 + 反击意图 */}
+        {/* 方案一极细顶部双人对峙 HUD：左我方，右敌方 */}
         <div className="stage-hud">
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 2, flex: 1 }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-              <span className="pixel-title">
+          {/* 左半：我方军团极细血条 + 护盾 */}
+          <div className="hud-side hud-left">
+            <div className="hud-meta tabular">
+              <span className="hud-label">军团</span>
+              <span className="hud-hp-num">
+                {armyHp}/{armyMaxHp}
+                {shield > 0 && (
+                  <span className="hud-shield-tag"> 🛡{shield}</span>
+                )}
+              </span>
+            </div>
+            <div className="thin-hp-track">
+              <div
+                className="thin-hp-fill ally"
+                style={{ width: `${armyPct}%` }}
+              />
+            </div>
+          </div>
+
+          {/* 右半：波次名 + 敌方极细血条 + 反击意图 */}
+          <div className="hud-side hud-right">
+            <div className="hud-meta tabular">
+              <span className="hud-wave-name">
                 {wave.isBoss ? '💀 ' : wave.isElite ? '⚡ ' : ''}
                 {wave.name}
               </span>
-              <span className="intent-pill tabular">
-                ⚔️ 反击 {wave.atk}
-              </span>
+              <span className="intent-pill">⚔ {wave.atk}</span>
             </div>
-            <div className="hp-track" style={{ height: 14 }}>
-              <div className="hp-ghost" style={{ width: `${enemyPct}%` }} />
-              <div className="hp-fill" style={{ width: `${enemyPct}%` }} />
-              <div className="hp-text tabular">
-                {enemyHp.toLocaleString()} / {enemyMaxHp.toLocaleString()}
-              </div>
+            <div className="thin-hp-track">
+              <div
+                className="thin-hp-ghost"
+                style={{ width: `${enemyPct}%` }}
+              />
+              <div
+                className="thin-hp-fill enemy"
+                style={{ width: `${enemyPct}%` }}
+              />
+            </div>
+            <div className="hud-enemy-num tabular">
+              {enemyHp.toLocaleString()} / {enemyMaxHp.toLocaleString()}
             </div>
           </div>
         </div>
 
-        {/* 我方 5 名像素小人阵型 */}
+        {/* 我方 5 名手绘兵种阵型（原画已朝右，禁止翻转） */}
         {army.map((unit, idx) => {
           if (!unit) return null;
           const pos = ALLY_POSITIONS[idx] ?? ALLY_POSITIONS[0];
@@ -124,32 +154,39 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
           const isTeamRush = isBigBoom;
           const lungePx = isActing
             ? isMeleeLunging
-              ? 48
+              ? 44
               : 14
             : isTeamRush
-              ? 18
+              ? 16
               : 0;
+          const baseHeight = unit.unitId === 'banner' ? 78 : 66;
+          const heightPx = baseHeight + (unit.promotionId ? 6 : 0);
 
           return (
             <div
               key={unit.uid}
-              className={`stage-actor ${isAllyHit ? 'actor-hurt' : ''}`}
+              className={`stage-actor ${isAllyHit ? 'actor-hurt' : ''} ${
+                isActing ? 'actor-acting' : 'actor-breathe'
+              }`}
               style={{
                 left: `${pos.leftPct}%`,
                 bottom: `${pos.bottomPx}px`,
                 transform: `translateX(${lungePx}px) ${
-                  isActing ? 'scale(1.14)' : 'scale(1)'
+                  isActing ? 'scale(1.1)' : 'scale(1)'
                 }`,
-                zIndex: isActing ? 12 : 6 + (idx % 2)
+                zIndex: isActing ? 14 : 6 + (idx % 2)
               }}
             >
               {unit.promotionId && <div className="actor-aura" />}
               {isBannerWave && isActing && <div className="warcry-ring" />}
-              <PixelSprite
-                spriteId={unit.unitId}
-                size={unit.promotionId ? 38 : 34}
-                promoted={unit.promotionId !== null}
-                hitFlash={isAllyHit}
+              <img
+                src={UNIT_ART_MAP[unit.unitId]}
+                alt={unit.unitId}
+                draggable={false}
+                className={`actor-img ${
+                  unit.promotionId ? 'actor-promoted' : ''
+                } ${isAllyHit ? 'img-hit-flash' : ''}`}
+                style={{ height: `${heightPx}px` }}
               />
               <div className="actor-shadow" />
               <span className="actor-lv tabular">
@@ -159,14 +196,14 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
           );
         })}
 
-        {/* 我方前排像素能量护盾墙 */}
+        {/* 我方前排冷铁护盾墙 */}
         {shield > 0 && (
           <div className={`shield-wall ${isShieldBlocked ? 'block-flash' : ''}`}>
-            <span className="tabular">🛡️{shield}</span>
+            <span className="tabular">🛡{shield}</span>
           </div>
         )}
 
-        {/* 远程光箭 / 奥术火球 / 全军合击冲击波特效 */}
+        {/* 远程猩红箭矢 / 苍白骨火弹 / 合击斩痕与火星 */}
         {isRangedShot && activeUnit && (
           <div
             key={activeStep?.id}
@@ -183,7 +220,7 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
         {isBigBoom && (
           <>
             <div key={`beam-${activeStep?.id}`} className="mega-beam-fx" />
-            <div key={`sparks-${activeStep?.id}`} className="pixel-sparks">
+            <div key={`sparks-${activeStep?.id}`} className="ink-sparks">
               <i />
               <i />
               <i />
@@ -191,7 +228,10 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
               <i />
               <i />
             </div>
-            <div key={`dmg-${activeStep?.id}`} className="arena-dmg-float tabular">
+            <div
+              key={`dmg-${activeStep?.id}`}
+              className="arena-dmg-float tabular"
+            >
               -{activeStep!.damageEnemy.toLocaleString()}!
             </div>
           </>
@@ -199,90 +239,85 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
 
         {isShieldBlocked && (
           <div key={`blk-${activeStep?.id}`} className="arena-block-float">
-            🛡️ 完全格挡!
+            🛡 完全格挡
           </div>
         )}
 
         {isAllyHit && (
-          <div key={`self-${activeStep?.id}`} className="arena-selfdmg-float tabular">
+          <div
+            key={`self-${activeStep?.id}`}
+            className="arena-selfdmg-float tabular"
+          >
             -{activeStep!.damageSelf}
           </div>
         )}
 
-        {/* 右侧敌方怪物 / 巨型 Boss */}
+        {/* 右侧敌方立绘（原画已朝左，严禁翻转） */}
         <div
           className={`stage-enemy ${isEnemyDefeated ? 'enemy-ko' : ''} ${
             isEnemyHit ? 'enemy-shake' : ''
           }`}
           style={{
             transform: isEnemyAttacking
-              ? 'translateX(-46px) scale(1.08)'
+              ? 'translateX(-42px) scale(1.06)'
               : isBigBoom
-                ? 'translateX(10px)'
+                ? 'translateX(8px)'
                 : undefined
           }}
         >
-          <PixelSprite
-            spriteId={enemySpriteId}
-            size={enemySize}
-            flipX
-            hitFlash={isEnemyHit}
-            promoted={wave.isBoss || wave.isElite}
+          <img
+            src={enemyArt.url}
+            alt={wave.name}
+            draggable={false}
+            className={`enemy-img ${enemyArt.variantClass} ${
+              isEnemyHit ? 'img-hit-flash' : ''
+            }`}
+            style={{ height: `${enemyArt.heightPx}px` }}
           />
           <div
             className="actor-shadow"
-            style={{ width: enemySize * 0.72, height: 7 }}
+            style={{
+              width: `${Math.round(enemyArt.heightPx * 0.72)}px`,
+              height: 7
+            }}
           />
         </div>
       </div>
 
-      {/* Boss 机制警示条 + 我方血条与备战按钮 */}
+      {/* Boss 机制警示条 */}
       {wave.mechanicDesc && (
-        <div className="mechanic-strip">⚠️ {wave.mechanicDesc}</div>
+        <div className="mechanic-strip">⚠ {wave.mechanicDesc}</div>
       )}
 
-      <div className="arena-footer">
-        <div style={{ flex: 1 }}>
-          <div
-            style={{
-              display: 'flex',
-              justifyContent: 'space-between',
-              fontSize: 11,
-              marginBottom: 2
-            }}
-          >
-            <span className="tabular" style={{ fontWeight: 700 }}>
-              ❤️ 军团 {armyHp}/{armyMaxHp}
-            </span>
-            <span className="tabular" style={{ color: '#60a5fa', fontWeight: 700 }}>
-              🛡️ 护盾 {shield}
-            </span>
-          </div>
-          <div className="hp-track" style={{ height: 10 }}>
-            <div className="hp-fill ally" style={{ width: `${armyPct}%` }} />
-          </div>
-        </div>
-
-        {!combat && (
-          <div style={{ display: 'flex', gap: 5 }}>
+      {/* 紧凑舞台底栏（商店与开战入口） */}
+      {!combat && (
+        <div className="arena-footer">
+          <span className="arena-status-note tabular">
+            {wave.isBoss
+              ? '终幕决战 · 全力压上'
+              : wave.isElite
+                ? '精英守卫 · 谨慎布阵'
+                : `第 ${act} 幕 · 第 ${waveIndex + 1}/5 波`}
+          </span>
+          <div style={{ display: 'flex', gap: 6 }}>
             <button
               className="btn"
-              style={{ padding: '6px 9px', fontSize: 12 }}
+              style={{ padding: '5px 10px', fontSize: 12 }}
               onClick={onOpenShop}
             >
-              🛒商店{freeRerolls > 0 ? `(${freeRerolls})` : ''}
+              🛒 商店{freeRerolls > 0 ? `(${freeRerolls})` : ''}
             </button>
             <button
               className="btn btn-danger"
-              style={{ padding: '6px 11px', fontSize: 12 }}
+              style={{ padding: '5px 12px', fontSize: 12 }}
               disabled={army.every((u) => u === null)}
               onClick={onStartCombat}
             >
-              ⚔️开战
+              ⚔ 开战
             </button>
           </div>
-        )}
-      </div>
+        </div>
+      )}
     </div>
   );
 };

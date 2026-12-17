@@ -26,9 +26,9 @@ interface WorkoutTabProps {
 }
 
 const CATEGORY_TAG: Record<string, { label: string; color: string }> = {
-  compound: { label: '复合·高军费/+5主力EXP', color: '#eab308' },
-  machine: { label: '器械·双倍拉杆', color: '#22c55e' },
-  isolation: { label: '孤立·+1微移/2组送券', color: '#38bdf8' }
+  compound: { label: '复合·高军费/+5主力EXP', color: 'var(--bronze)' },
+  machine: { label: '器械·双倍拉杆', color: 'var(--sage-hi)' },
+  isolation: { label: '孤立·+1微移/2组送券', color: 'var(--iron-blue-hi)' }
 };
 
 export const WorkoutTab: React.FC<WorkoutTabProps> = ({
@@ -196,7 +196,7 @@ export const WorkoutTab: React.FC<WorkoutTabProps> = ({
             display: 'flex',
             justifyContent: 'space-between',
             fontSize: 12,
-            color: preview.isPR ? '#facc15' : '#9ca3af'
+            color: preview.isPR ? 'var(--bronze)' : 'var(--ash)'
           }}
         >
           <span>{preview.nextPrHint}</span>
@@ -249,10 +249,10 @@ export const WorkoutTab: React.FC<WorkoutTabProps> = ({
                 textAlign: 'center',
                 fontSize: 20,
                 fontWeight: 800,
-                background: '#0d1016',
-                color: '#facc15',
-                border: '2px solid #facc15',
-                borderRadius: 6
+                background: 'var(--bg)',
+                color: 'var(--bronze)',
+                border: '2px solid var(--bronze)',
+                borderRadius: 4
               }}
             />
           ) : (
@@ -298,12 +298,12 @@ export const WorkoutTab: React.FC<WorkoutTabProps> = ({
         <button
           className="btn sub-btn"
           style={{
-            borderColor: isSubstitute ? '#38bdf8' : '#475569'
+            borderColor: isSubstitute ? 'var(--iron-blue-hi)' : 'var(--border-hi)'
           }}
           onClick={() => setShowSubDrawer(true)}
         >
           <span>被占?</span>
-          <span style={{ fontSize: 11, color: '#38bdf8' }}>
+          <span style={{ fontSize: 11, color: 'var(--iron-blue-hi)' }}>
             {isSubstitute ? '已换平替' : '换平替+↕️'}
           </span>
         </button>
@@ -329,7 +329,7 @@ export const WorkoutTab: React.FC<WorkoutTabProps> = ({
 
       {/* 软递减或平替提示 */}
       {preview.isSoftCapped && (
-        <div style={{ fontSize: 11, color: '#fb923c', textAlign: 'center' }}>
+        <div style={{ fontSize: 11, color: 'var(--crimson-hi)', textAlign: 'center' }}>
           已满 20 组标准量，加练军费/拉杆按 50% 软递减（PR 与微移仍正常触发）
         </div>
       )}
@@ -346,7 +346,7 @@ export const WorkoutTab: React.FC<WorkoutTabProps> = ({
         }}
       >
         <div style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
-          <span style={{ fontSize: 11, color: '#94a3b8', fontWeight: 700 }}>
+          <span style={{ fontSize: 11, color: 'var(--ash)', fontWeight: 700 }}>
             ⏳ 组间歇
           </span>
           {([60, 90, 120] as const).map((sec) => (
@@ -369,10 +369,10 @@ export const WorkoutTab: React.FC<WorkoutTabProps> = ({
                   fontWeight: 900,
                   color:
                     state.restEndsAt <= nowMs
-                      ? '#4ade80'
+                      ? 'var(--sage-hi)'
                       : state.restEndsAt - nowMs <= 10000
-                        ? '#fb923c'
-                        : '#38bdf8'
+                        ? 'var(--crimson-hi)'
+                        : 'var(--iron-blue-hi)'
                 }}
               >
                 {(() => {
@@ -391,14 +391,14 @@ export const WorkoutTab: React.FC<WorkoutTabProps> = ({
               </button>
               <button
                 className="icon-btn"
-                style={{ fontSize: 11, padding: '3px 6px', color: '#94a3b8' }}
+                style={{ fontSize: 11, padding: '3px 6px', color: 'var(--ash)' }}
                 onClick={onClearRest}
               >
                 重置
               </button>
             </>
           ) : (
-            <span style={{ fontSize: 11, color: '#64748b' }}>
+            <span style={{ fontSize: 11, color: 'var(--ash)' }}>
               打出自动倒计时
             </span>
           )}
@@ -499,7 +499,7 @@ export const WorkoutTab: React.FC<WorkoutTabProps> = ({
                     }}
                   >
                     <span>🔄 {sub.name}</span>
-                    <span style={{ fontSize: 11, color: '#38bdf8' }}>
+                    <span style={{ fontSize: 11, color: 'var(--iron-blue-hi)' }}>
                       {CATEGORY_TAG[sub.category].label.split('·')[0]}
                     </span>
                   </button>

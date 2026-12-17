@@ -73,7 +73,7 @@ export const SaveModal: React.FC<SaveModalProps> = ({
             fontSize: 11
           }}
         />
-        {msg && <div style={{ fontSize: 12, color: '#facc15' }}>{msg}</div>}
+        {msg && <div style={{ fontSize: 12, color: 'var(--bronze)' }}>{msg}</div>}
 
         <button
           className="btn btn-danger"

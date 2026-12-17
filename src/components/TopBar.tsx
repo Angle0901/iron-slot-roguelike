@@ -91,19 +91,19 @@ export const TopBar: React.FC<TopBarProps> = ({
         </div>
 
         <div className="resource-row tabular">
-          <span className="res-chip" style={{ color: '#facc15' }}>
+          <span className="res-chip" style={{ color: 'var(--bronze)' }}>
             💰{state.gold}
             {deltas && deltas.gold > 0 && (
               <span className="res-delta">+{deltas.gold}</span>
             )}
           </span>
-          <span className="res-chip" style={{ color: '#4ade80' }}>
+          <span className="res-chip" style={{ color: 'var(--sage-hi)' }}>
             🎰{totalSpins}
             {deltas && deltas.spins > 0 && (
               <span className="res-delta">+{deltas.spins}</span>
             )}
           </span>
-          <span className="res-chip" style={{ color: '#38bdf8' }}>
+          <span className="res-chip" style={{ color: 'var(--iron-blue-hi)' }}>
             ↕️{state.nudges}
             {deltas && deltas.nudges > 0 && (
               <span className="res-delta">+{deltas.nudges}</span>
@@ -169,7 +169,7 @@ export const TopBar: React.FC<TopBarProps> = ({
       {/* 顶部倒计时快控浮条 */}
       {showTimerMenu && (
         <div className="timer-popover">
-          <span style={{ fontSize: 11, color: '#94a3b8' }}>组间歇：</span>
+          <span style={{ fontSize: 11, color: 'var(--ash)' }}>组间歇：</span>
           {([60, 90, 120] as const).map((sec) => (
             <button
               key={sec}
@@ -193,7 +193,7 @@ export const TopBar: React.FC<TopBarProps> = ({
           {remainSec !== null && (
             <button
               className="icon-btn"
-              style={{ fontSize: 11, padding: '4px 7px', color: '#fb7185' }}
+              style={{ fontSize: 11, padding: '4px 7px', color: 'var(--crimson-hi)' }}
               onClick={() => {
                 onClearRest();
                 setShowTimerMenu(false);

@@ -37,8 +37,8 @@ import {
   SymbolId,
   TrainingPart
 } from '../types/game';
+import { SYMBOL_ART_MAP, UNIT_ART_MAP } from '../assets/artAssets';
 import { BattleArena } from './BattleArena';
-import { PixelSprite } from './PixelSprite';
 import { SetupActBanner } from './SetupActBanner';
 
 interface BattleTabProps {
@@ -438,7 +438,7 @@ export const BattleTab: React.FC<BattleTabProps> = ({
               display: 'flex',
               justifyContent: 'space-between',
               fontSize: 12,
-              color: '#94a3b8'
+              color: 'var(--ash)'
             }}
           >
             <span className="tabular">第 {combat.round} / 3 回合冲锋</span>
@@ -449,7 +449,7 @@ export const BattleTab: React.FC<BattleTabProps> = ({
 
           <div className="score-eq tabular">
             <div className="chips-box">{animChips.toLocaleString()}</div>
-            <span style={{ fontSize: 20, fontWeight: 900 }}>×</span>
+            <span style={{ fontSize: 20, fontWeight: 900, color: 'var(--bone)' }}>×</span>
             <div className={`mult-box ${multTierClass}`}>{animMult}</div>
           </div>
 
@@ -463,12 +463,12 @@ export const BattleTab: React.FC<BattleTabProps> = ({
                 💥 -{activeStep.damageEnemy.toLocaleString()} !
               </div>
             ) : activeStep ? (
-              <div style={{ fontSize: 12, color: '#e2e8f0', fontWeight: 700 }}>
+              <div style={{ fontSize: 12, color: 'var(--bone)', fontWeight: 700 }}>
                 {activeStep.label}：{activeStep.detail}
               </div>
             ) : combat.status === 'VICTORY' ? (
-              <div style={{ fontSize: 12, color: '#4ade80', fontWeight: 800 }}>
-                🎉 击破成功！共获 +{combat.bonusGoldEarned}💰
+              <div style={{ fontSize: 12, color: 'var(--sage-hi)', fontWeight: 800 }}>
+                击破成功！共获 +{combat.bonusGoldEarned}💰
                 {combat.speedBonusGold > 0
                   ? `（速通 +${combat.speedBonusGold}💰）`
                   : ''}
@@ -481,12 +481,12 @@ export const BattleTab: React.FC<BattleTabProps> = ({
                   : ''}
               </div>
             ) : combat.status === 'DEFEAT' ? (
-              <div style={{ fontSize: 12, color: '#fb923c', fontWeight: 700 }}>
-                ⚠️ 未击破！已保底撤回备战，并额外解锁 +2 杆救场配额
+              <div style={{ fontSize: 12, color: 'var(--crimson-hi)', fontWeight: 700 }}>
+                ⚠ 未击破！已保底撤回备战，并额外解锁 +2 杆救场配额
               </div>
             ) : (
-              <div style={{ fontSize: 12, color: '#94a3b8' }}>
-                点击下方冲锋，依次引爆军团与小丑牌倍率！
+              <div style={{ fontSize: 12, color: 'var(--ash)' }}>
+                点击下方冲锋，依次引爆军团与小丑牌倍率
               </div>
             )}
           </div>
@@ -518,8 +518,8 @@ export const BattleTab: React.FC<BattleTabProps> = ({
           )}
 
           {combat.status === 'ROUND_ANIMATING' && (
-            <div style={{ fontSize: 12, color: '#facc15', fontWeight: 700 }}>
-              ⚡ 乘区连跳引爆中...
+            <div style={{ fontSize: 12, color: 'var(--bronze)', fontWeight: 700 }}>
+              乘区连跳引爆中...
             </div>
           )}
 
@@ -539,31 +539,31 @@ export const BattleTab: React.FC<BattleTabProps> = ({
         </div>
       ) : (
         <div className="slot-cabinet">
-          {/* 街机顶灯与配额提示 */}
-          <div className="cabinet-lights">
-            <span className="light-dot" />
+          {/* 石刻槽位顶栏与配额提示 */}
+          <div className="cabinet-header">
+            <span className="cabinet-rune">❖</span>
             <div
               className="tabular"
               style={{
                 display: 'flex',
                 gap: 8,
                 fontSize: 11,
-                color: isBossWave ? '#facc15' : '#93c5fd',
+                color: isBossWave ? 'var(--crimson-hi)' : 'var(--iron-blue-hi)',
                 fontWeight: 800
               }}
             >
               <span>
                 {isBossWave
-                  ? '🔥 BOSS决战·不限次All-In'
+                  ? 'BOSS决战 · 不限次All-In'
                   : `配额 ${state.waveSpinsUsed}/${state.waveSpinLimit} 杆`}
               </span>
               {!isBossWave && potentialSpeedBonus > 0 && (
-                <span style={{ color: '#4ade80' }}>
+                <span style={{ color: 'var(--sage-hi)' }}>
                   省{remainingWaveSpins}杆+{potentialSpeedBonus}💰
                 </span>
               )}
             </div>
-            <span className="light-dot" />
+            <span className="cabinet-rune">❖</span>
           </div>
 
           <div className="slot-columns">
@@ -622,9 +622,14 @@ export const BattleTab: React.FC<BattleTabProps> = ({
                         }`}
                       >
                         {isSpin ? (
-                          <span style={{ fontSize: 18 }}>⚡</span>
+                          <span className="reel-spin-glyph">❖</span>
                         ) : (
-                          <PixelSprite spriteId={sym} size={30} animate={false} />
+                          <img
+                            className="slot-sym-img"
+                            src={SYMBOL_ART_MAP[sym]}
+                            alt={sym}
+                            draggable={false}
+                          />
                         )}
                       </div>
                     );
@@ -681,7 +686,7 @@ export const BattleTab: React.FC<BattleTabProps> = ({
                   style={{
                     flex: 1,
                     fontSize: 11,
-                    color: '#94a3b8',
+                    color: 'var(--ash)',
                     textAlign: 'center'
                   }}
                 >
@@ -712,8 +717,8 @@ export const BattleTab: React.FC<BattleTabProps> = ({
             <div
               className="box"
               style={{
-                background: '#172033',
-                borderColor: '#facc15',
+                background: 'var(--surface-alt)',
+                borderColor: 'var(--bronze)',
                 display: 'flex',
                 justifyContent: 'space-between',
                 alignItems: 'center',
@@ -721,11 +726,16 @@ export const BattleTab: React.FC<BattleTabProps> = ({
                 padding: '6px 8px'
               }}
             >
-              <div style={{ fontSize: 12, fontWeight: 700, display: 'flex', alignItems: 'center', gap: 5 }}>
-                <PixelSprite spriteId={currentPending.unitId} size={22} animate={false} />
+              <div style={{ fontSize: 12, fontWeight: 700, display: 'flex', alignItems: 'center', gap: 6 }}>
+                <img
+                  className="mini-unit-img"
+                  src={UNIT_ART_MAP[currentPending.unitId]}
+                  alt={currentPending.unitId}
+                  draggable={false}
+                />
                 <span>
                   {UNITS_MAP[currentPending.unitId].name} Lv{currentPending.level}
-                  <span style={{ color: '#facc15', marginLeft: 4 }}>
+                  <span style={{ color: 'var(--bronze)', marginLeft: 4 }}>
                     (点空席上阵 / 点兵吞噬烙印)
                   </span>
                 </span>
@@ -750,7 +760,7 @@ export const BattleTab: React.FC<BattleTabProps> = ({
             justifyContent: 'space-between',
             alignItems: 'center',
             fontSize: 11,
-            color: devourSourceIdx !== null ? '#fb923c' : '#94a3b8',
+            color: devourSourceIdx !== null ? 'var(--crimson-hi)' : 'var(--ash)',
             marginBottom: 4
           }}
         >
@@ -778,8 +788,8 @@ export const BattleTab: React.FC<BattleTabProps> = ({
                       style={{
                         fontSize: 11,
                         padding: '1px 6px',
-                        color: '#fb923c',
-                        borderColor: '#fb923c'
+                        color: 'var(--crimson-hi)',
+                        borderColor: 'var(--crimson)'
                       }}
                       onClick={() => setDevourSourceIdx(selectedArmyIdx)}
                     >
@@ -788,7 +798,7 @@ export const BattleTab: React.FC<BattleTabProps> = ({
                   )}
                   <button
                     className="icon-btn"
-                    style={{ fontSize: 11, padding: '1px 6px', color: '#facc15' }}
+                    style={{ fontSize: 11, padding: '1px 6px', color: 'var(--bronze)' }}
                     onClick={() => {
                       onSellArmy(selectedArmyIdx);
                       setSelectedArmyIdx(null);
@@ -840,17 +850,17 @@ export const BattleTab: React.FC<BattleTabProps> = ({
                 )}
                 {u && def && stats ? (
                   <>
-                    <PixelSprite
-                      spriteId={u.unitId}
-                      size={26}
-                      promoted={promo !== null}
-                      animate={false}
+                    <img
+                      className="card-unit-img"
+                      src={UNIT_ART_MAP[u.unitId]}
+                      alt={def.name}
+                      draggable={false}
                     />
                     <span
                       className="tabular"
                       style={{
                         fontWeight: 800,
-                        color: promo ? '#fde047' : '#f8fafc',
+                        color: promo ? 'var(--bronze)' : 'var(--bone)',
                         fontSize: 10.5
                       }}
                     >
@@ -861,7 +871,7 @@ export const BattleTab: React.FC<BattleTabProps> = ({
                       className="tabular"
                       style={{
                         fontSize: 9,
-                        color: isDevourTarget ? '#fdba74' : '#cbd5e1',
+                        color: isDevourTarget ? 'var(--crimson-hi)' : 'var(--ash)',
                         textAlign: 'center',
                         lineHeight: 1.1
                       }}
@@ -878,7 +888,7 @@ export const BattleTab: React.FC<BattleTabProps> = ({
                       </div>
                     )}
                     {!isDevourTarget && !promo && (
-                      <span style={{ fontSize: 8.5, color: '#64748b' }}>
+                      <span style={{ fontSize: 8.5, color: 'var(--ash)' }}>
                         {u.exp}/{nextNeed}
                       </span>
                     )}
@@ -896,7 +906,7 @@ export const BattleTab: React.FC<BattleTabProps> = ({
         {selectedArmyIdx !== null &&
           state.army[selectedArmyIdx] &&
           devourSourceIdx === null && (
-            <div style={{ fontSize: 11, color: '#93c5fd', marginTop: 4 }}>
+            <div style={{ fontSize: 11, color: 'var(--iron-blue-hi)', marginTop: 4 }}>
               {UNITS_MAP[state.army[selectedArmyIdx]!.unitId].icon}{' '}
               {state.army[selectedArmyIdx]!.promotionId
                 ? `${
@@ -924,7 +934,7 @@ export const BattleTab: React.FC<BattleTabProps> = ({
             display: 'flex',
             justifyContent: 'space-between',
             fontSize: 11,
-            color: '#94a3b8',
+            color: 'var(--ash)',
             marginBottom: 4
           }}
         >
@@ -934,7 +944,7 @@ export const BattleTab: React.FC<BattleTabProps> = ({
           {selectedJokerIdx !== null && state.jokers[selectedJokerIdx] && !combat && (
             <button
               className="icon-btn"
-              style={{ fontSize: 11, padding: '1px 6px', color: '#facc15' }}
+              style={{ fontSize: 11, padding: '1px 6px', color: 'var(--bronze)' }}
               onClick={() => {
                 onSellJoker(state.jokers[selectedJokerIdx].uid);
                 setSelectedJokerIdx(null);
@@ -1006,7 +1016,7 @@ export const BattleTab: React.FC<BattleTabProps> = ({
         </div>
 
         {selectedJokerIdx !== null && state.jokers[selectedJokerIdx] && (
-          <div style={{ fontSize: 11, color: '#fde047', marginTop: 4 }}>
+          <div style={{ fontSize: 11, color: 'var(--bronze)', marginTop: 4 }}>
             {JOKERS_MAP[state.jokers[selectedJokerIdx].jokerId]?.icon}{' '}
             {JOKERS_MAP[state.jokers[selectedJokerIdx].jokerId]?.name}：
             {JOKERS_MAP[state.jokers[selectedJokerIdx].jokerId]?.desc}
@@ -1022,14 +1032,14 @@ export const BattleTab: React.FC<BattleTabProps> = ({
               flexWrap: 'wrap',
               marginTop: 6,
               paddingTop: 5,
-              borderTop: '1px solid #262c38',
+              borderTop: '1px solid var(--border)',
               fontSize: 11
             }}
           >
             {state.relics.map((rId) => {
               const r = RELICS_MAP[rId];
               return (
-                <span key={rId} title={r.desc} style={{ color: '#facc15' }}>
+                <span key={rId} title={r.desc} style={{ color: 'var(--bronze)' }}>
                   {r.icon}
                   {r.name}
                 </span>

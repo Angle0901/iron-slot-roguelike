@@ -19,7 +19,7 @@ export const RelicModal: React.FC<RelicModalProps> = ({
     return (
       <div className="modal-backdrop">
         <div className="modal-sheet">
-          <div style={{ fontWeight: 900, fontSize: 20, color: '#facc15' }}>
+          <div style={{ fontWeight: 900, fontSize: 20, color: 'var(--bronze)' }}>
             🏆 三幕大远征通关！
           </div>
           <div style={{ fontSize: 13, color: '#d1d5db' }}>
@@ -46,10 +46,10 @@ export const RelicModal: React.FC<RelicModalProps> = ({
   return (
     <div className="modal-backdrop">
       <div className="modal-sheet">
-        <div style={{ fontWeight: 900, fontSize: 18, color: '#facc15' }}>
+        <div style={{ fontWeight: 900, fontSize: 18, color: 'var(--bronze)' }}>
           🧰 第 {state.act} 幕 Boss 宝箱（3 选 1 遗物）
         </div>
-        <div style={{ fontSize: 12, color: '#9ca3af' }}>
+        <div style={{ fontSize: 12, color: 'var(--ash)' }}>
           选定遗物后将完整继承军团、小丑牌与资源，开启第 {state.act + 1} 幕！
         </div>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
@@ -65,7 +65,7 @@ export const RelicModal: React.FC<RelicModalProps> = ({
                   display: 'flex',
                   flexDirection: 'column',
                   gap: 3,
-                  borderColor: '#eab308'
+                  borderColor: 'var(--bronze)'
                 }}
                 onClick={() => onSelectRelic(rId)}
               >

@@ -1,7 +1,7 @@
 import React from 'react';
+import { UNIT_ART_MAP } from '../assets/artAssets';
 import { PROMOTIONS_MAP, UNITS_MAP, UNIT_PROMOTIONS } from '../data/units';
 import { GameState, PromotionId } from '../types/game';
-import { PixelSprite } from './PixelSprite';
 
 interface PromotionModalProps {
   state: GameState;
@@ -27,18 +27,23 @@ export const PromotionModal: React.FC<PromotionModalProps> = ({
           style={{
             display: 'flex',
             alignItems: 'center',
-            gap: 8,
+            gap: 10,
             fontWeight: 900,
-            fontSize: 18,
-            color: '#facc15'
+            fontSize: 17,
+            color: 'var(--bronze)'
           }}
         >
-          <PixelSprite spriteId={unit.unitId} size={34} promoted />
+          <img
+            className="promo-unit-img"
+            src={UNIT_ART_MAP[unit.unitId]}
+            alt={unitDef.name}
+            draggable={false}
+          />
           <span>
             {unitDef.name} 已达 Lv{unit.level}！选择史诗转职分支
           </span>
         </div>
-        <div style={{ fontSize: 12, color: '#cbd5e1' }}>
+        <div style={{ fontSize: 12, color: 'var(--ash)' }}>
           第 {slotIdx + 1} 席位主力迎来质变突破，选择其中一条终极形态（同步录入图鉴）：
         </div>
 
@@ -54,15 +59,15 @@ export const PromotionModal: React.FC<PromotionModalProps> = ({
                   display: 'flex',
                   flexDirection: 'column',
                   gap: 4,
-                  borderColor: '#f59e0b',
-                  background: 'linear-gradient(135deg, #271b12 0%, #151824 100%)'
+                  borderColor: 'var(--bronze)',
+                  background: 'linear-gradient(135deg, #1b1612 0%, #0f1116 100%)'
                 }}
                 onClick={() => onPromote(slotIdx, p.id)}
               >
-                <span style={{ fontSize: 16, color: '#fde047' }}>
+                <span style={{ fontSize: 16, color: 'var(--bronze)' }}>
                   {p.icon} {p.name}
                 </span>
-                <span style={{ fontSize: 12, color: '#e2e8f0', fontWeight: 500 }}>
+                <span style={{ fontSize: 12, color: 'var(--bone)', fontWeight: 500, opacity: 0.9 }}>
                   {p.desc}
                 </span>
               </button>

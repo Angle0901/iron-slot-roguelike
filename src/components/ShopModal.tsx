@@ -14,9 +14,9 @@ interface ShopModalProps {
 }
 
 const RARITY_COLOR: Record<string, string> = {
-  common: '#9ca3af',
-  rare: '#38bdf8',
-  epic: '#c084fc'
+  common: 'var(--ash)',
+  rare: 'var(--iron-blue-hi)',
+  epic: 'var(--crimson-hi)'
 };
 
 export const ShopModal: React.FC<ShopModalProps> = ({
@@ -43,7 +43,7 @@ export const ShopModal: React.FC<ShopModalProps> = ({
           <span style={{ fontWeight: 800, fontSize: 16 }}>
             🛒 铁馆商店（小丑槽 {state.jokers.length}/{maxSlots}）
           </span>
-          <span className="tabular" style={{ color: '#facc15', fontWeight: 800 }}>
+          <span className="tabular" style={{ color: 'var(--bronze)', fontWeight: 800 }}>
             💰 {state.gold}
           </span>
         </div>
@@ -116,7 +116,7 @@ export const ShopModal: React.FC<ShopModalProps> = ({
           >
             +1 🎰拉杆
             <br />
-            <span style={{ fontSize: 11, color: '#facc15' }}>
+            <span style={{ fontSize: 11, color: 'var(--bronze)' }}>
               {ECONOMY_CONFIG.buySpinCost}💰
             </span>
           </button>
@@ -127,7 +127,7 @@ export const ShopModal: React.FC<ShopModalProps> = ({
           >
             +1 ↕️微移
             <br />
-            <span style={{ fontSize: 11, color: '#facc15' }}>
+            <span style={{ fontSize: 11, color: 'var(--bronze)' }}>
               {ECONOMY_CONFIG.buyNudgeCost}💰
             </span>
           </button>

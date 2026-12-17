@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { PIXEL_SPRITES, getWaveEnemySpriteId } from '../../assets/pixelSprites';
+import {
+  ALL_ART_FILES,
+  ARENA_BG_URL,
+  ENEMY_ART_URLS,
+  SYMBOL_ART_MAP,
+  UNIT_ART_MAP,
+  getWaveEnemyArt
+} from '../../assets/artAssets';
 import { ACTIONS_LIST, ACTIONS_MAP } from '../../data/actions';
 import { createInitialGameState } from '../campaign';
 import {
@@ -118,7 +125,7 @@ describe('workout engine', () => {
     }
   });
 
-  it('starts rest countdown automatically based on restDurationSec and maps all 15 wave sprites', () => {
+  it('starts rest countdown automatically based on restDurationSec and maps all 15 wave art assets', () => {
     let s = createInitialGameState();
     expect(s.restDurationSec).toBe(90);
 
@@ -130,10 +137,24 @@ describe('workout engine', () => {
     s = recordWorkoutSet(s, 'chest_bb_bench', 60, 8, false, t0 + 5000).state;
     expect(s.restEndsAt).toBe(t0 + 5000 + 120_000);
 
+    const knownFiles = new Set(ALL_ART_FILES);
+    expect(ALL_ART_FILES).toHaveLength(15);
+
+    const assertValidArtUrl = (url: string) => {
+      expect(url).toMatch(/^\.\/art\//);
+      expect(knownFiles.has(url.replace('./art/', ''))).toBe(true);
+    };
+
+    assertValidArtUrl(ARENA_BG_URL);
+    Object.values(UNIT_ART_MAP).forEach(assertValidArtUrl);
+    Object.values(SYMBOL_ART_MAP).forEach(assertValidArtUrl);
+    Object.values(ENEMY_ART_URLS).forEach(assertValidArtUrl);
+
     for (const act of [1, 2, 3] as const) {
       for (let w = 0; w < 5; w++) {
-        const spriteId = getWaveEnemySpriteId(act, w);
-        expect(PIXEL_SPRITES[spriteId]).toBeDefined();
+        const spec = getWaveEnemyArt(act, w);
+        assertValidArtUrl(spec.url);
+        expect(spec.heightPx).toBeGreaterThan(80);
       }
     }
   });
