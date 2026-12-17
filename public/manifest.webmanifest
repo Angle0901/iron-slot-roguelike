@@ -1,0 +1,10 @@
+{
+  "name": "铁馆转运军团",
+  "short_name": "铁馆军团",
+  "description": "真实健身 × 3×3 老虎机 × 小丑牌倍率 × 三幕肉鸽",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#111318",
+  "theme_color": "#111318",
+  "orientation": "portrait"
+}

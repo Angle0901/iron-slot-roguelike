@@ -1,0 +1,374 @@
+import React, { useEffect, useMemo, useState } from 'react';
+import { ACTIONS_MAP, getCoreActionsByPart } from '../data/actions';
+import { ECONOMY_CONFIG } from '../data/reels';
+import { previewWorkoutSet } from '../engine/workout';
+import { GameState, TrainingPart } from '../types/game';
+import { SetupActBanner } from './SetupActBanner';
+
+interface WorkoutTabProps {
+  state: GameState;
+  onSelectPart: (part: TrainingPart) => void;
+  onSelectAction: (actionId: string) => void;
+  onSwitchSubstitute: (baseActionId: string, subActionId: string) => void;
+  onLogSet: (
+    actionId: string,
+    weight: number,
+    reps: number,
+    isSubstitute: boolean
+  ) => void;
+}
+
+const CATEGORY_TAG: Record<string, { label: string; color: string }> = {
+  compound: { label: '复合·高军费/+5主力EXP', color: '#eab308' },
+  machine: { label: '器械·双倍拉杆', color: '#22c55e' },
+  isolation: { label: '孤立·+1微移/2组送券', color: '#38bdf8' }
+};
+
+export const WorkoutTab: React.FC<WorkoutTabProps> = ({
+  state,
+  onSelectPart,
+  onSelectAction,
+  onSwitchSubstitute,
+  onLogSet
+}) => {
+  const [includeArms, setIncludeArms] = useState(true);
+  const [showSubDrawer, setShowSubDrawer] = useState(false);
+  const [showHistory, setShowHistory] = useState(false);
+
+  const part: TrainingPart = state.todayPart ?? 'chest';
+  const coreActions = useMemo(
+    () => getCoreActionsByPart(part, includeArms),
+    [part, includeArms]
+  );
+
+  // 当前核心动作或被切换成的平替动作
+  const baseActionId = ACTIONS_MAP[state.selectedActionId]
+    ? state.selectedActionId
+    : coreActions[0].id;
+  const activeActionId = state.activeSubstituteFor[baseActionId] ?? baseActionId;
+  const action = ACTIONS_MAP[activeActionId] ?? ACTIONS_MAP[coreActions[0].id];
+  const isSubstitute = Boolean(state.activeSubstituteFor[baseActionId]);
+
+  const historyEntry = state.workoutHistory[action.id];
+  const [weight, setWeight] = useState<number>(
+    historyEntry?.lastWeight ?? action.defaultWeight
+  );
+  const [reps, setReps] = useState<number>(
+    historyEntry?.lastReps ?? action.defaultReps
+  );
+
+  // 切换动作时自动继承该动作上次重量 × 次数
+  useEffect(() => {
+    const entry = state.workoutHistory[action.id];
+    setWeight(entry?.lastWeight ?? action.defaultWeight);
+    setReps(entry?.lastReps ?? action.defaultReps);
+  }, [action.id, action.defaultWeight, action.defaultReps, state.workoutHistory]);
+
+  const preview = useMemo(
+    () => previewWorkoutSet(state, action.id, weight, reps, isSubstitute),
+    [state, action.id, weight, reps, isSubstitute]
+  );
+
+  if (!state.todayPart) {
+    return (
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+        <SetupActBanner state={state} onSelectPart={onSelectPart} />
+      </div>
+    );
+  }
+
+  const baseAction = ACTIONS_MAP[baseActionId] ?? action;
+  const catInfo = CATEGORY_TAG[action.category];
+
+  const adjustWeight = (delta: number) => {
+    setWeight((prev) => {
+      const next = Math.round((prev + delta) * 10) / 10;
+      if (action.weightMode === 'bodyweight_plus') {
+        return Math.max(-45, next);
+      }
+      return Math.max(1, next);
+    });
+  };
+
+  const adjustReps = (delta: number) => {
+    setReps((prev) => Math.max(1, prev + delta));
+  };
+
+  const formatWeightText = () => {
+    if (action.weightMode === 'bodyweight_plus') {
+      if (weight === 0) return '自重 (+0kg)';
+      return weight > 0 ? `负重 +${weight} kg` : `助力 ${weight} kg`;
+    }
+    return `${weight} kg`;
+  };
+
+  const setsDoneForAction = (actId: string) =>
+    state.todaySets.filter((s) => s.actionId === actId).length;
+
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+      {/* 顶部横向动作胶囊 + 手臂穿插 */}
+      <div className="action-pills">
+        {coreActions.map((a) => {
+          const mappedId = state.activeSubstituteFor[a.id] ?? a.id;
+          const count = setsDoneForAction(mappedId) + setsDoneForAction(a.id);
+          const selected = baseActionId === a.id;
+          return (
+            <button
+              key={a.id}
+              className={`pill-btn ${selected ? 'active' : ''}`}
+              onClick={() => onSelectAction(a.id)}
+            >
+              {state.activeSubstituteFor[a.id] ? '🔄' : ''}
+              {ACTIONS_MAP[mappedId]?.name ?? a.name}
+              {count > 0 ? ` ✓${count}` : ''}
+            </button>
+          );
+        })}
+        <button
+          className={`pill-btn arm-toggle ${includeArms ? 'active' : ''}`}
+          onClick={() => setIncludeArms((v) => !v)}
+        >
+          {includeArms ? '✓含手臂' : '+穿插手臂'}
+        </button>
+      </div>
+
+      {/* 中央单手调参卡 */}
+      <div className="box" style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+        <div
+          style={{
+            display: 'flex',
+            justifyContent: 'space-between',
+            alignItems: 'center',
+            gap: 6
+          }}
+        >
+          <div style={{ fontWeight: 800, fontSize: 16 }}>
+            {isSubstitute ? '🔄 ' : ''}
+            {action.name}
+          </div>
+          <span
+            style={{
+              fontSize: 11,
+              fontWeight: 700,
+              color: catInfo.color,
+              border: `1px solid ${catInfo.color}`,
+              borderRadius: 4,
+              padding: '2px 5px',
+              whiteSpace: 'nowrap'
+            }}
+          >
+            {catInfo.label}
+          </span>
+        </div>
+
+        <div
+          style={{
+            display: 'flex',
+            justifyContent: 'space-between',
+            fontSize: 12,
+            color: preview.isPR ? '#facc15' : '#9ca3af'
+          }}
+        >
+          <span>{preview.nextPrHint}</span>
+          <span className="tabular">
+            倍率 {preview.perfMult}x · 本趟 {state.actStats.setsLogged}/
+            {ECONOMY_CONFIG.softCapSets}组
+          </span>
+        </div>
+
+        {/* 重量微调 */}
+        <div className="stepper-row">
+          <button
+            className="step-btn"
+            onClick={() => adjustWeight(-action.stepWeight)}
+          >
+            -{action.stepWeight}
+          </button>
+          <div className="step-val tabular">{formatWeightText()}</div>
+          <button
+            className="step-btn"
+            onClick={() => adjustWeight(action.stepWeight)}
+          >
+            +{action.stepWeight}
+          </button>
+        </div>
+
+        {/* 次数微调 */}
+        <div className="stepper-row">
+          <button className="step-btn" onClick={() => adjustReps(-1)}>
+            -1 次
+          </button>
+          <div className="step-val tabular">{reps} 次</div>
+          <button className="step-btn" onClick={() => adjustReps(1)}>
+            +1 次
+          </button>
+        </div>
+      </div>
+
+      {/* 底部超大 1 秒记组 + 被占平替 */}
+      <div className="workout-cta-row">
+        <button
+          className="btn sub-btn"
+          style={{
+            borderColor: isSubstitute ? '#38bdf8' : '#475569'
+          }}
+          onClick={() => setShowSubDrawer(true)}
+        >
+          <span>被占?</span>
+          <span style={{ fontSize: 11, color: '#38bdf8' }}>
+            {isSubstitute ? '已换平替' : '换平替+↕️'}
+          </span>
+        </button>
+
+        <button
+          className={`btn big-submit-btn ${
+            preview.isPR ? 'btn-primary' : 'btn-green'
+          }`}
+          onClick={() => onLogSet(action.id, weight, reps, isSubstitute)}
+        >
+          <span>
+            {preview.isPR ? '🔥 破PR打出本组！' : '✅ 打出本组 (1秒)'}
+          </span>
+          <span className="tabular" style={{ fontSize: 12, opacity: 0.92 }}>
+            +{preview.goldEarned}💰 +{preview.spinsEarned}🎰
+            {preview.goldSpinsEarned > 0 ? ` +${preview.goldSpinsEarned}金杆` : ''}
+            {preview.nudgesEarned > 0 ? ` +${preview.nudgesEarned}↕️` : ''}
+            {preview.expEarned > 0 ? ` +${preview.expEarned}EXP` : ''}
+            {preview.rerollEarned > 0 ? ` +1刷店券` : ''}
+          </span>
+        </button>
+      </div>
+
+      {/* 软递减或平替提示 */}
+      {preview.isSoftCapped && (
+        <div style={{ fontSize: 11, color: '#fb923c', textAlign: 'center' }}>
+          已满 20 组标准量，加练军费/拉杆按 50% 软递减（PR 与微移仍正常触发）
+        </div>
+      )}
+
+      {/* 今日已录组折叠列表 */}
+      <div className="box" style={{ padding: '7px 10px' }}>
+        <button
+          style={{
+            width: '100%',
+            background: 'none',
+            border: 'none',
+            color: '#d1d5db',
+            display: 'flex',
+            justifyContent: 'space-between',
+            fontSize: 13,
+            fontWeight: 700,
+            cursor: 'pointer',
+            padding: 0
+          }}
+          onClick={() => setShowHistory((v) => !v)}
+        >
+          <span>今日已录 {state.todaySets.length} 组</span>
+          <span>{showHistory ? '收起 ▲' : '展开 ▼'}</span>
+        </button>
+        {showHistory && (
+          <div
+            style={{
+              marginTop: 8,
+              display: 'flex',
+              flexDirection: 'column',
+              gap: 4
+            }}
+          >
+            {state.todaySets.length === 0 ? (
+              <div style={{ fontSize: 12, color: '#6b7280' }}>
+                还没有记录，做完第 1 组点上方绿色按钮即可。
+              </div>
+            ) : (
+              state.todaySets.map((s) => (
+                <div
+                  key={s.id}
+                  className="tabular"
+                  style={{
+                    display: 'flex',
+                    justifyContent: 'space-between',
+                    fontSize: 12,
+                    borderBottom: '1px solid #262c38',
+                    paddingBottom: 3
+                  }}
+                >
+                  <span>
+                    {s.isPR ? '🔥' : ''}
+                    {s.isSubstitute ? '🔄' : ''}
+                    {s.actionName}
+                  </span>
+                  <span style={{ color: '#9ca3af' }}>
+                    {s.weight}kg × {s.reps} (+{s.goldEarned}💰)
+                  </span>
+                </div>
+              ))
+            )}
+          </div>
+        )}
+      </div>
+
+      {/* 器械被占平替底抽屉 */}
+      {showSubDrawer && (
+        <div
+          className="modal-backdrop"
+          onClick={() => setShowSubDrawer(false)}
+        >
+          <div className="modal-sheet" onClick={(e) => e.stopPropagation()}>
+            <div style={{ fontWeight: 800, fontSize: 16 }}>
+              ❓ 器械被占 · 秒切同肌群平替
+            </div>
+            <div style={{ fontSize: 12, color: '#9ca3af' }}>
+              平替并完成首组，额外奖励 +1↕️微移 +5💰（每趟最多 3 次，当前{' '}
+              {state.actStats.substitutesUsed}/3）
+            </div>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+              {baseAction.substitutes.map((subId) => {
+                const sub = ACTIONS_MAP[subId];
+                if (!sub) return null;
+                return (
+                  <button
+                    key={sub.id}
+                    className="btn"
+                    style={{
+                      display: 'flex',
+                      justifyContent: 'space-between',
+                      alignItems: 'center'
+                    }}
+                    onClick={() => {
+                      onSwitchSubstitute(baseActionId, sub.id);
+                      setShowSubDrawer(false);
+                    }}
+                  >
+                    <span>🔄 {sub.name}</span>
+                    <span style={{ fontSize: 11, color: '#38bdf8' }}>
+                      {CATEGORY_TAG[sub.category].label.split('·')[0]}
+                    </span>
+                  </button>
+                );
+              })}
+              {isSubstitute && (
+                <button
+                  className="btn"
+                  style={{ borderColor: '#6b7280', color: '#9ca3af' }}
+                  onClick={() => {
+                    onSwitchSubstitute(baseActionId, '');
+                    setShowSubDrawer(false);
+                  }}
+                >
+                  切回原动作：{baseAction.name}
+                </button>
+              )}
+              <button
+                className="btn btn-danger"
+                onClick={() => setShowSubDrawer(false)}
+              >
+                取消
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+};
