@@ -1,7 +1,7 @@
 import React from 'react';
 import { PROMOTIONS_MAP, UNITS_MAP, UNIT_PROMOTIONS } from '../data/units';
 import { GameState, PromotionId } from '../types/game';
-import { UnitIcon } from './UnitIcon';
+import { PixelSprite } from './PixelSprite';
 
 interface PromotionModalProps {
   state: GameState;
@@ -33,7 +33,7 @@ export const PromotionModal: React.FC<PromotionModalProps> = ({
             color: '#facc15'
           }}
         >
-          <UnitIcon symbol={unit.unitId} size={28} promoted />
+          <PixelSprite spriteId={unit.unitId} size={34} promoted />
           <span>
             {unitDef.name} 已达 Lv{unit.level}！选择史诗转职分支
           </span>

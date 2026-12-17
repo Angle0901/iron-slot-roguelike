@@ -3,7 +3,7 @@ import { FACTION_BLESSINGS } from '../data/actions';
 import { ASCENSION_LEVELS, getAscensionConfig } from '../data/ascension';
 import { STARTER_SQUADS, StarterSquadDef } from '../data/units';
 import { GameState, TrainingPart } from '../types/game';
-import { UnitIcon } from './UnitIcon';
+import { PixelSprite } from './PixelSprite';
 
 interface SetupActBannerProps {
   state: GameState;
@@ -123,9 +123,9 @@ export const SetupActBanner: React.FC<SetupActBannerProps> = ({
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                 <span style={{ fontSize: 15 }}>{sq.name}</span>
                 <span style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
-                  <UnitIcon symbol={sq.units[0]} size={20} />
+                  <PixelSprite spriteId={sq.units[0]} size={24} />
                   <span style={{ fontSize: 12, color: '#94a3b8' }}>+</span>
-                  <UnitIcon symbol={sq.units[1]} size={20} />
+                  <PixelSprite spriteId={sq.units[1]} size={24} />
                 </span>
               </div>
               <span style={{ fontSize: 12, color: '#cbd5e1', fontWeight: 500 }}>

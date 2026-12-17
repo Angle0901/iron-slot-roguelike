@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { PIXEL_SPRITES, getWaveEnemySpriteId } from '../../assets/pixelSprites';
 import { ACTIONS_LIST, ACTIONS_MAP } from '../../data/actions';
 import { createInitialGameState } from '../campaign';
 import {
@@ -114,6 +115,26 @@ describe('workout engine', () => {
   it('uses 2.5kg as the uniform stepWeight across all gym actions', () => {
     for (const action of ACTIONS_LIST) {
       expect(action.stepWeight).toBe(2.5);
+    }
+  });
+
+  it('starts rest countdown automatically based on restDurationSec and maps all 15 wave sprites', () => {
+    let s = createInitialGameState();
+    expect(s.restDurationSec).toBe(90);
+
+    const t0 = 1_700_000_000_000;
+    s = recordWorkoutSet(s, 'chest_bb_bench', 60, 8, false, t0).state;
+    expect(s.restEndsAt).toBe(t0 + 90_000);
+
+    s.restDurationSec = 120;
+    s = recordWorkoutSet(s, 'chest_bb_bench', 60, 8, false, t0 + 5000).state;
+    expect(s.restEndsAt).toBe(t0 + 5000 + 120_000);
+
+    for (const act of [1, 2, 3] as const) {
+      for (let w = 0; w < 5; w++) {
+        const spriteId = getWaveEnemySpriteId(act, w);
+        expect(PIXEL_SPRITES[spriteId]).toBeDefined();
+      }
     }
   });
 });

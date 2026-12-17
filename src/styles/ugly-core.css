@@ -828,3 +828,414 @@ body,
   font-size: 13px;
   box-shadow: 0 4px 16px rgba(0, 0, 0, 0.55);
 }
+
+
+/* ================= 顶部倒计时胶囊与进度条 ================= */
+.timer-pill {
+  background: #172033;
+  border: 1px solid #38bdf8;
+  color: #e0f2fe;
+  border-radius: 7px;
+  padding: 4px 7px;
+  font-size: 11px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.timer-pill.urgent {
+  border-color: var(--orange);
+  color: #fed7aa;
+  background: #431407;
+  animation: neon-pulse 0.7s infinite;
+}
+
+.timer-pill.done {
+  border-color: var(--green);
+  color: #052e16;
+  background: var(--green);
+  animation: neon-pulse 0.6s infinite;
+}
+
+.rest-progress-bar {
+  height: 3px;
+  width: 100%;
+  background: #0b0f18;
+  overflow: hidden;
+}
+
+.rest-progress-fill {
+  height: 100%;
+  background: linear-gradient(90deg, #0ea5e9, #38bdf8);
+  transition: width 0.25s linear;
+}
+
+.rest-progress-fill.urgent {
+  background: linear-gradient(90deg, #ea580c, #fb923c);
+}
+
+.rest-progress-fill.done {
+  background: #22c55e;
+}
+
+.rest-done-banner {
+  width: 100%;
+  border: none;
+  border-bottom: 1px solid #22c55e;
+  background: linear-gradient(90deg, #14532d, #166534);
+  color: #dcfce7;
+  font-size: 12px;
+  font-weight: 800;
+  padding: 5px 10px;
+  cursor: pointer;
+}
+
+.timer-popover {
+  position: absolute;
+  top: 100%;
+  right: 8px;
+  z-index: 45;
+  background: #131926;
+  border: 1px solid #38bdf8;
+  border-radius: 9px;
+  padding: 6px 8px;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.7);
+}
+
+/* ================= 2D 像素军团实时对打舞台 ================= */
+.arena-wrap {
+  background: #0c101b;
+  border: 2px solid #2d3a57;
+  border-radius: 12px;
+  overflow: hidden;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.5);
+}
+
+.pixel-stage {
+  position: relative;
+  height: 138px;
+  background: linear-gradient(180deg, #120e24 0%, #1c1638 66%, #141b2d 100%);
+  overflow: hidden;
+  border-bottom: 2px solid #2a3754;
+}
+
+.pixel-stage.stage-flash {
+  box-shadow: inset 0 0 36px rgba(250, 204, 21, 0.55);
+}
+
+.stage-backdrop {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0.25;
+  background-image:
+    linear-gradient(90deg, rgba(148, 163, 184, 0.16) 1px, transparent 1px),
+    linear-gradient(rgba(148, 163, 184, 0.12) 1px, transparent 1px);
+  background-size: 20px 14px;
+}
+
+.stage-floor {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 36px;
+  background: linear-gradient(180deg, #1f273d 0%, #101524 100%);
+  border-top: 2px solid #39486b;
+}
+
+.stage-hud {
+  position: relative;
+  z-index: 15;
+  padding: 6px 8px 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.pixel-title {
+  font-size: 12px;
+  font-weight: 900;
+  color: #f8fafc;
+  text-shadow: 0 2px 0 #000;
+}
+
+.intent-pill {
+  background: rgba(159, 18, 57, 0.85);
+  border: 1px solid #fb7185;
+  color: #ffe4e6;
+  border-radius: 5px;
+  padding: 1px 6px;
+  font-size: 11px;
+  font-weight: 800;
+  text-shadow: 0 1px 0 #000;
+}
+
+.hp-text {
+  position: relative;
+  z-index: 2;
+  text-align: center;
+  font-size: 10px;
+  font-weight: 900;
+  line-height: 14px;
+  text-shadow: 0 1px 2px #000;
+}
+
+.stage-actor {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  transition: transform 0.16s cubic-bezier(0.2, 0.9, 0.3, 1);
+}
+
+.stage-actor.actor-hurt {
+  animation: screen-shake-light 0.2s ease-out;
+}
+
+.actor-shadow {
+  width: 24px;
+  height: 5px;
+  border-radius: 50%;
+  background: rgba(0, 0, 0, 0.55);
+  margin-top: -2px;
+}
+
+.actor-aura {
+  position: absolute;
+  bottom: 0;
+  width: 34px;
+  height: 10px;
+  border-radius: 50%;
+  border: 2px solid #facc15;
+  box-shadow: 0 0 10px #facc15;
+  animation: neon-pulse 1s infinite;
+}
+
+.actor-lv {
+  position: absolute;
+  top: -8px;
+  right: -5px;
+  background: #0f172a;
+  border: 1px solid #475569;
+  color: #fde047;
+  font-size: 9px;
+  font-weight: 900;
+  padding: 0 3px;
+  border-radius: 4px;
+  text-shadow: 0 1px 0 #000;
+}
+
+.stage-enemy {
+  position: absolute;
+  right: 12px;
+  bottom: 12px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  z-index: 10;
+  transition: transform 0.16s ease-out, opacity 0.3s;
+}
+
+.stage-enemy.enemy-shake {
+  animation: screen-shake-heavy 0.22s ease-out;
+}
+
+.stage-enemy.enemy-ko {
+  opacity: 0.22;
+  transform: translateY(10px) scale(0.85) !important;
+  filter: grayscale(1);
+}
+
+.shield-wall {
+  position: absolute;
+  left: 50%;
+  bottom: 10px;
+  width: 14px;
+  height: 62px;
+  border-radius: 6px;
+  background: linear-gradient(180deg, rgba(56, 189, 248, 0.55), rgba(37, 99, 235, 0.25));
+  border: 2px solid #7dd3fc;
+  box-shadow: 0 0 14px rgba(56, 189, 248, 0.65);
+  z-index: 11;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+}
+
+.shield-wall span {
+  position: absolute;
+  top: -15px;
+  font-size: 10px;
+  font-weight: 900;
+  color: #7dd3fc;
+  text-shadow: 0 1px 2px #000;
+  white-space: nowrap;
+}
+
+.shield-wall.block-flash {
+  box-shadow: 0 0 24px #ffffff;
+  border-color: #ffffff;
+}
+
+/* 投射物 / 斩击 / 光束 / 火花特效 */
+@keyframes fly-right {
+  0% { left: 32%; opacity: 1; transform: scale(0.85); }
+  100% { left: 78%; opacity: 0.95; transform: scale(1.25); }
+}
+
+.projectile-fx {
+  position: absolute;
+  bottom: 34px;
+  z-index: 18;
+  animation: fly-right 0.2s ease-in forwards;
+}
+
+.proj-arrow {
+  width: 22px;
+  height: 5px;
+  background: #4ade80;
+  border: 1px solid #dcfce7;
+  box-shadow: 0 0 10px #22c55e;
+}
+
+.proj-orb {
+  width: 16px;
+  height: 16px;
+  border-radius: 3px;
+  background: #c084fc;
+  border: 2px solid #f5d0fe;
+  box-shadow: 0 0 14px #a855f7;
+}
+
+@keyframes slash-arc {
+  0% { opacity: 1; transform: rotate(-28deg) scale(0.6); }
+  100% { opacity: 0; transform: rotate(20deg) scale(1.4); }
+}
+
+.slash-fx {
+  position: absolute;
+  right: 54px;
+  bottom: 24px;
+  width: 34px;
+  height: 8px;
+  background: #ffffff;
+  box-shadow: 0 0 12px #facc15;
+  z-index: 18;
+  animation: slash-arc 0.22s ease-out forwards;
+}
+
+@keyframes ring-expand {
+  0% { transform: scale(0.4); opacity: 1; }
+  100% { transform: scale(2.1); opacity: 0; }
+}
+
+.warcry-ring {
+  position: absolute;
+  bottom: 8px;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  border: 3px solid #facc15;
+  animation: ring-expand 0.35s ease-out forwards;
+}
+
+@keyframes mega-beam {
+  0% { width: 10%; opacity: 1; }
+  60% { width: 52%; opacity: 1; }
+  100% { width: 56%; opacity: 0; }
+}
+
+.mega-beam-fx {
+  position: absolute;
+  left: 34%;
+  bottom: 28px;
+  height: 16px;
+  background: linear-gradient(90deg, #38bdf8, #facc15, #ffffff);
+  box-shadow: 0 0 18px #facc15;
+  z-index: 17;
+  animation: mega-beam 0.28s ease-out forwards;
+}
+
+@keyframes spark-fly {
+  0% { transform: translate(0, 0) scale(1); opacity: 1; }
+  100% { transform: translate(var(--dx), var(--dy)) scale(0.3); opacity: 0; }
+}
+
+.pixel-sparks {
+  position: absolute;
+  right: 34px;
+  bottom: 34px;
+  z-index: 19;
+  pointer-events: none;
+}
+
+.pixel-sparks i {
+  position: absolute;
+  width: 6px;
+  height: 6px;
+  background: #fde047;
+  box-shadow: 0 0 6px #f97316;
+  animation: spark-fly 0.36s ease-out forwards;
+}
+.pixel-sparks i:nth-child(1) { --dx: -24px; --dy: -22px; }
+.pixel-sparks i:nth-child(2) { --dx: 22px; --dy: -26px; }
+.pixel-sparks i:nth-child(3) { --dx: -28px; --dy: 6px; }
+.pixel-sparks i:nth-child(4) { --dx: 26px; --dy: 8px; }
+.pixel-sparks i:nth-child(5) { --dx: 0px; --dy: -32px; }
+.pixel-sparks i:nth-child(6) { --dx: 14px; --dy: -16px; }
+
+.arena-dmg-float {
+  position: absolute;
+  right: 14px;
+  top: 42px;
+  font-size: 22px;
+  font-weight: 900;
+  color: #fef08a;
+  text-shadow: 0 2px 0 #991b1b, 0 0 12px #f43f5e;
+  z-index: 22;
+  animation: slam-pop 0.25s ease-out;
+}
+
+.arena-block-float {
+  position: absolute;
+  left: 44%;
+  top: 46px;
+  font-size: 13px;
+  font-weight: 900;
+  color: #7dd3fc;
+  text-shadow: 0 2px 0 #000;
+  z-index: 22;
+  animation: float-up 0.6s ease-out forwards;
+}
+
+.arena-selfdmg-float {
+  position: absolute;
+  left: 18%;
+  top: 46px;
+  font-size: 16px;
+  font-weight: 900;
+  color: #fb7185;
+  text-shadow: 0 2px 0 #000;
+  z-index: 22;
+  animation: float-up 0.6s ease-out forwards;
+}
+
+.mechanic-strip {
+  padding: 4px 8px;
+  font-size: 11px;
+  color: #fda4af;
+  background: rgba(159, 18, 57, 0.2);
+  border-bottom: 1px solid #263248;
+}
+
+.arena-footer {
+  padding: 6px 8px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  background: #101522;
+}

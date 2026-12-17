@@ -314,7 +314,8 @@ export function recordWorkoutSet(
           ? [...state.runStats.prActionIds, actionId]
           : state.runStats.prActionIds
     },
-    restTimerStartedAt: nowTimestamp
+    restTimerStartedAt: nowTimestamp,
+    restEndsAt: nowTimestamp + state.restDurationSec * 1000
   };
 
   let expTargetSlot: number | null = null;

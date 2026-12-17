@@ -90,7 +90,9 @@ export function createInitialGameState(
     selectedActionId: 'chest_bb_bench',
     activeSubstituteFor: {},
     soundEnabled,
-    restTimerStartedAt: null
+    restTimerStartedAt: null,
+    restDurationSec: 90,
+    restEndsAt: null
   };
 
   base.shopOffers = generateShopOffers(base);

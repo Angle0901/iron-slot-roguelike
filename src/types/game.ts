@@ -306,6 +306,8 @@ export interface GameState {
   activeSubstituteFor: Record<string, string>;
   soundEnabled: boolean;
   restTimerStartedAt: number | null;
+  restDurationSec: 60 | 90 | 120;
+  restEndsAt: number | null;
 }
 
 export interface FactionBlessing {

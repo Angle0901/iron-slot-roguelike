@@ -14,6 +14,9 @@ interface WorkoutTabProps {
   onPickStarter: (squadId: StarterSquadDef['id']) => void;
   onSelectAction: (actionId: string) => void;
   onSwitchSubstitute: (baseActionId: string, subActionId: string) => void;
+  onSetRestDuration: (sec: 60 | 90 | 120) => void;
+  onExtendRest: (deltaSec: number) => void;
+  onClearRest: () => void;
   onLogSet: (
     actionId: string,
     weight: number,
@@ -36,6 +39,9 @@ export const WorkoutTab: React.FC<WorkoutTabProps> = ({
   onPickStarter,
   onSelectAction,
   onSwitchSubstitute,
+  onSetRestDuration,
+  onExtendRest,
+  onClearRest,
   onLogSet
 }) => {
   const [includeArms, setIncludeArms] = useState(true);
@@ -43,6 +49,14 @@ export const WorkoutTab: React.FC<WorkoutTabProps> = ({
   const [showHistory, setShowHistory] = useState(false);
   const [editingWeight, setEditingWeight] = useState(false);
   const [weightInput, setWeightInput] = useState('');
+  const [nowMs, setNowMs] = useState(() => Date.now());
+
+  useEffect(() => {
+    if (!state.restEndsAt) return;
+    setNowMs(Date.now());
+    const id = window.setInterval(() => setNowMs(Date.now()), 250);
+    return () => window.clearInterval(id);
+  }, [state.restEndsAt]);
 
   const part: TrainingPart = state.todayPart ?? 'chest';
   const coreActions = useMemo(
@@ -319,6 +333,77 @@ export const WorkoutTab: React.FC<WorkoutTabProps> = ({
           已满 20 组标准量，加练军费/拉杆按 50% 软递减（PR 与微移仍正常触发）
         </div>
       )}
+
+      {/* 组间歇倒计时快捷控制条（1:00 / 1:30 / 2:00） */}
+      <div
+        className="box"
+        style={{
+          padding: '7px 9px',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          gap: 6
+        }}
+      >
+        <div style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
+          <span style={{ fontSize: 11, color: '#94a3b8', fontWeight: 700 }}>
+            ⏳ 组间歇
+          </span>
+          {([60, 90, 120] as const).map((sec) => (
+            <button
+              key={sec}
+              className={`pill-btn ${state.restDurationSec === sec ? 'active' : ''}`}
+              style={{ padding: '4px 7px', fontSize: 11 }}
+              onClick={() => onSetRestDuration(sec)}
+            >
+              {sec === 60 ? '1:00' : sec === 90 ? '1:30' : '2:00'}
+            </button>
+          ))}
+        </div>
+        <div className="tabular" style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
+          {state.restEndsAt !== null ? (
+            <>
+              <span
+                style={{
+                  fontSize: 14,
+                  fontWeight: 900,
+                  color:
+                    state.restEndsAt <= nowMs
+                      ? '#4ade80'
+                      : state.restEndsAt - nowMs <= 10000
+                        ? '#fb923c'
+                        : '#38bdf8'
+                }}
+              >
+                {(() => {
+                  const s = Math.max(0, Math.ceil((state.restEndsAt - nowMs) / 1000));
+                  return s === 0
+                    ? '开组!'
+                    : `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+                })()}
+              </span>
+              <button
+                className="icon-btn"
+                style={{ fontSize: 11, padding: '3px 6px' }}
+                onClick={() => onExtendRest(15)}
+              >
+                +15s
+              </button>
+              <button
+                className="icon-btn"
+                style={{ fontSize: 11, padding: '3px 6px', color: '#94a3b8' }}
+                onClick={onClearRest}
+              >
+                重置
+              </button>
+            </>
+          ) : (
+            <span style={{ fontSize: 11, color: '#64748b' }}>
+              打出自动倒计时
+            </span>
+          )}
+        </div>
+      </div>
 
       {/* 今日已录组折叠列表 */}
       <div className="box" style={{ padding: '7px 10px' }}>

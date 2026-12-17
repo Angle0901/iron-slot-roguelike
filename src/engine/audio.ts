@@ -131,3 +131,11 @@ export function playCoinJingle(enabled: boolean): void {
   playTone(enabled, 987.77, 65, 'sine', 0.06);
   window.setTimeout(() => playTone(enabled, 1318.51, 130, 'sine', 0.07), 70);
 }
+
+/** 组间休息倒计时结束：三连拳击铃提醒 */
+export function playRestDoneBell(enabled: boolean): void {
+  if (!enabled) return;
+  playTone(enabled, 880, 90, 'sine', 0.08);
+  window.setTimeout(() => playTone(enabled, 880, 90, 'sine', 0.08), 140);
+  window.setTimeout(() => playTone(enabled, 1174.66, 180, 'sine', 0.09), 280);
+}

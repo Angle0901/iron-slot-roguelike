@@ -37,8 +37,9 @@ import {
   SymbolId,
   TrainingPart
 } from '../types/game';
+import { BattleArena } from './BattleArena';
+import { PixelSprite } from './PixelSprite';
 import { SetupActBanner } from './SetupActBanner';
-import { UnitIcon } from './UnitIcon';
 
 interface BattleTabProps {
   state: GameState;
@@ -385,15 +386,7 @@ export const BattleTab: React.FC<BattleTabProps> = ({
 
   const displayEnemyHp = combat ? animEnemyHp : wave.hp;
   const displayEnemyMaxHp = combat ? combat.enemyMaxHp : wave.hp;
-  const enemyPct = Math.max(
-    0,
-    Math.min(100, (displayEnemyHp / Math.max(1, displayEnemyMaxHp)) * 100)
-  );
   const displayArmyHp = combat ? animArmyHp : state.armyHp;
-  const armyPct = Math.max(
-    0,
-    Math.min(100, (displayArmyHp / Math.max(1, state.armyMaxHp)) * 100)
-  );
 
   const activeStep =
     animStepCursor >= 0 ? animatingSteps[animStepCursor] ?? null : null;
@@ -419,106 +412,23 @@ export const BattleTab: React.FC<BattleTabProps> = ({
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 7 }}>
-      {/* 1. 敌方波次与我方状态条 */}
-      <div className="box" style={{ padding: '8px 10px' }}>
-        <div
-          style={{
-            display: 'flex',
-            justifyContent: 'space-between',
-            alignItems: 'center',
-            gap: 6,
-            marginBottom: 4
-          }}
-        >
-          <span style={{ fontWeight: 800, fontSize: 14 }}>
-            {wave.isBoss ? '💀 ' : wave.isElite ? '⚡ ' : ''}
-            {wave.name}
-          </span>
-          <span
-            className="tabular"
-            style={{ fontSize: 12, color: '#fb7185', fontWeight: 800 }}
-          >
-            ⚔️反击 {wave.atk}
-          </span>
-        </div>
-
-        <div className="hp-track">
-          <div className="hp-ghost" style={{ width: `${enemyPct}%` }} />
-          <div className="hp-fill" style={{ width: `${enemyPct}%` }} />
-          <div
-            className="tabular"
-            style={{
-              position: 'relative',
-              zIndex: 2,
-              textAlign: 'center',
-              fontSize: 11,
-              fontWeight: 900,
-              lineHeight: '17px',
-              textShadow: '0 1px 2px #000'
-            }}
-          >
-            {displayEnemyHp.toLocaleString()} / {displayEnemyMaxHp.toLocaleString()}
-          </div>
-        </div>
-
-        {wave.mechanicDesc && (
-          <div style={{ fontSize: 11, color: '#fda4af', marginTop: 4 }}>
-            ⚠️ {wave.mechanicDesc}
-          </div>
-        )}
-
-        <div
-          style={{
-            display: 'flex',
-            justifyContent: 'space-between',
-            alignItems: 'center',
-            gap: 6,
-            marginTop: 6
-          }}
-        >
-          <div style={{ flex: 1 }}>
-            <div
-              style={{
-                display: 'flex',
-                justifyContent: 'space-between',
-                fontSize: 11,
-                marginBottom: 2
-              }}
-            >
-              <span className="tabular">
-                ❤️ 军团 {displayArmyHp}/{state.armyMaxHp}
-              </span>
-              <span className="tabular" style={{ color: '#60a5fa' }}>
-                🛡️ 盾 {combat ? animShield : 0}
-              </span>
-            </div>
-            <div className="hp-track" style={{ height: 10 }}>
-              <div className="hp-fill ally" style={{ width: `${armyPct}%` }} />
-            </div>
-          </div>
-
-          {!combat && (
-            <div style={{ display: 'flex', gap: 5 }}>
-              <button
-                className="btn"
-                style={{ padding: '6px 9px', fontSize: 12 }}
-                onClick={onOpenShop}
-              >
-                🛒商店
-                {state.freeRerolls > 0 ? `(${state.freeRerolls}券)` : ''}
-              </button>
-              <button
-                className="btn btn-danger"
-                style={{ padding: '6px 10px', fontSize: 12 }}
-                disabled={state.army.every((u) => u === null)}
-                onClick={handleStartCombat}
-              >
-                ⚔️开战
-              </button>
-            </div>
-          )}
-        </div>
-      </div>
+      {/* 1. 2D 像素军团实时对打舞台 */}
+      <BattleArena
+        act={state.act}
+        waveIndex={state.waveIndex}
+        wave={wave}
+        army={state.army}
+        armyHp={displayArmyHp}
+        armyMaxHp={state.armyMaxHp}
+        shield={combat ? animShield : 0}
+        enemyHp={displayEnemyHp}
+        enemyMaxHp={displayEnemyMaxHp}
+        combat={combat}
+        activeStep={activeStep}
+        freeRerolls={state.freeRerolls}
+        onOpenShop={onOpenShop}
+        onStartCombat={handleStartCombat}
+      />
 
       {/* 2. 中部核心区：非战斗态=暗黑霓虹老虎机；战斗态=筹码×倍率连跳冲锋 */}
       {combat ? (
@@ -714,7 +624,7 @@ export const BattleTab: React.FC<BattleTabProps> = ({
                         {isSpin ? (
                           <span style={{ fontSize: 18 }}>⚡</span>
                         ) : (
-                          <UnitIcon symbol={sym} size={26} />
+                          <PixelSprite spriteId={sym} size={30} animate={false} />
                         )}
                       </div>
                     );
@@ -812,7 +722,7 @@ export const BattleTab: React.FC<BattleTabProps> = ({
               }}
             >
               <div style={{ fontSize: 12, fontWeight: 700, display: 'flex', alignItems: 'center', gap: 5 }}>
-                <UnitIcon symbol={currentPending.unitId} size={18} />
+                <PixelSprite spriteId={currentPending.unitId} size={22} animate={false} />
                 <span>
                   {UNITS_MAP[currentPending.unitId].name} Lv{currentPending.level}
                   <span style={{ color: '#facc15', marginLeft: 4 }}>
@@ -930,10 +840,11 @@ export const BattleTab: React.FC<BattleTabProps> = ({
                 )}
                 {u && def && stats ? (
                   <>
-                    <UnitIcon
-                      symbol={u.unitId}
-                      size={22}
+                    <PixelSprite
+                      spriteId={u.unitId}
+                      size={26}
                       promoted={promo !== null}
+                      animate={false}
                     />
                     <span
                       className="tabular"

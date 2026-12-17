@@ -123,6 +123,16 @@ function mergeWithDefaults(parsed: Partial<GameState>): GameState {
   if (typeof parsed.pendingPromotionSlot !== 'number') {
     merged.pendingPromotionSlot = null;
   }
+  if (
+    parsed.restDurationSec !== 60 &&
+    parsed.restDurationSec !== 90 &&
+    parsed.restDurationSec !== 120
+  ) {
+    merged.restDurationSec = 90;
+  }
+  if (typeof parsed.restEndsAt !== 'number') {
+    merged.restEndsAt = null;
+  }
   return merged;
 }
 

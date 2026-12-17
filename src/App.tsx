@@ -176,6 +176,21 @@ export default function App() {
         state={state}
         flashToken={flashToken}
         deltas={deltas}
+        onSetRestDuration={(sec) =>
+          setState((s) => ({
+            ...s,
+            restDurationSec: sec,
+            restEndsAt:
+              s.restEndsAt !== null ? Date.now() + sec * 1000 : null
+          }))
+        }
+        onExtendRest={(deltaSec) =>
+          setState((s) => ({
+            ...s,
+            restEndsAt: (s.restEndsAt ?? Date.now()) + deltaSec * 1000
+          }))
+        }
+        onClearRest={() => setState((s) => ({ ...s, restEndsAt: null }))}
         onToggleSound={() =>
           setState((s) => ({ ...s, soundEnabled: !s.soundEnabled }))
         }
@@ -211,6 +226,21 @@ export default function App() {
                 return { ...s, activeSubstituteFor: nextMap };
               })
             }
+            onSetRestDuration={(sec) =>
+              setState((s) => ({
+                ...s,
+                restDurationSec: sec,
+                restEndsAt:
+                  s.restEndsAt !== null ? Date.now() + sec * 1000 : null
+              }))
+            }
+            onExtendRest={(deltaSec) =>
+              setState((s) => ({
+                ...s,
+                restEndsAt: (s.restEndsAt ?? Date.now()) + deltaSec * 1000
+              }))
+            }
+            onClearRest={() => setState((s) => ({ ...s, restEndsAt: null }))}
             onLogSet={handleLogSet}
           />
         ) : (
