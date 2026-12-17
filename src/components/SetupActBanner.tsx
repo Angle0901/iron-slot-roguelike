@@ -1,10 +1,12 @@
 import React from 'react';
 import { FACTION_BLESSINGS } from '../data/actions';
+import { STARTER_SQUADS, StarterSquadDef, UNITS_MAP } from '../data/units';
 import { GameState, TrainingPart } from '../types/game';
 
 interface SetupActBannerProps {
   state: GameState;
   onSelectPart: (part: TrainingPart) => void;
+  onPickStarter: (squadId: StarterSquadDef['id']) => void;
 }
 
 const PARTS: { id: TrainingPart; title: string }[] = [
@@ -15,42 +17,92 @@ const PARTS: { id: TrainingPart; title: string }[] = [
 
 export const SetupActBanner: React.FC<SetupActBannerProps> = ({
   state,
-  onSelectPart
+  onSelectPart,
+  onPickStarter
 }) => {
-  return (
-    <div className="box" style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-      <div style={{ fontWeight: 800, fontSize: 15 }}>
-        选择第 {state.act} 幕训练部位（可自由穿插手臂）
+  // 第一步：选今天练的部位
+  if (!state.todayPart) {
+    return (
+      <div className="box" style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+        <div style={{ fontWeight: 800, fontSize: 15 }}>
+          选择第 {state.act} 幕训练部位（可自由穿插手臂）
+        </div>
+        <div style={{ fontSize: 12, color: '#9ca3af' }}>
+          不卡星期顺序；已练部位会给本幕提供阵营滚轴与小丑牌倾向，随时开练随时进战场！
+        </div>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 6 }}>
+          {PARTS.map((p) => {
+            const done = state.completedParts.includes(p.id);
+            const b = FACTION_BLESSINGS[p.id];
+            return (
+              <button
+                key={p.id}
+                className="btn"
+                style={{
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: 4,
+                  padding: '10px 6px',
+                  borderColor: done ? '#475569' : '#eab308',
+                  background: done ? '#141821' : '#242a36'
+                }}
+                onClick={() => onSelectPart(p.id)}
+              >
+                <span style={{ fontSize: 15 }}>
+                  {p.title} {done ? '✓已练' : ''}
+                </span>
+                <span style={{ fontSize: 11, color: '#facc15' }}>{b.name}</span>
+              </button>
+            );
+          })}
+        </div>
       </div>
-      <div style={{ fontSize: 12, color: '#9ca3af' }}>
-        不卡星期顺序；已练部位会给本幕提供阵营滚轴与小丑牌倾向，练完即推穿本幕！
+    );
+  }
+
+  // 第二步（仅 Act1 未选初始小队时）：3 选 1 初始 2 兵
+  if (state.act === 1 && !state.starterPicked) {
+    return (
+      <div className="box" style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+        <div style={{ fontWeight: 800, fontSize: 15, color: '#facc15' }}>
+          选择开局初始小队（白送 2 名 Lv1 兵，1~2 组即可开战！）
+        </div>
+        <div style={{ fontSize: 12, color: '#9ca3af' }}>
+          每关最多 4 次拉杆配额，提前开战省下的每 1 杆额外奖 +5💰 速通利息！
+        </div>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 7 }}>
+          {STARTER_SQUADS.map((sq) => {
+            const u0 = UNITS_MAP[sq.units[0]];
+            const u1 = UNITS_MAP[sq.units[1]];
+            return (
+              <button
+                key={sq.id}
+                className="btn"
+                style={{
+                  textAlign: 'left',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: 4,
+                  borderColor: '#38bdf8'
+                }}
+                onClick={() => onPickStarter(sq.id)}
+              >
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                  <span style={{ fontSize: 15 }}>{sq.name}</span>
+                  <span style={{ fontSize: 16 }}>
+                    {u0.icon} + {u1.icon}
+                  </span>
+                </div>
+                <span style={{ fontSize: 12, color: '#cbd5e1', fontWeight: 500 }}>
+                  {sq.desc}
+                </span>
+              </button>
+            );
+          })}
+        </div>
       </div>
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 6 }}>
-        {PARTS.map((p) => {
-          const done = state.completedParts.includes(p.id);
-          const b = FACTION_BLESSINGS[p.id];
-          return (
-            <button
-              key={p.id}
-              className="btn"
-              style={{
-                display: 'flex',
-                flexDirection: 'column',
-                gap: 4,
-                padding: '10px 6px',
-                borderColor: done ? '#475569' : '#eab308',
-                background: done ? '#141821' : '#242a36'
-              }}
-              onClick={() => onSelectPart(p.id)}
-            >
-              <span style={{ fontSize: 15 }}>
-                {p.title} {done ? '✓已练' : ''}
-              </span>
-              <span style={{ fontSize: 11, color: '#facc15' }}>{b.name}</span>
-            </button>
-          );
-        })}
-      </div>
-    </div>
-  );
+    );
+  }
+
+  return null;
 };

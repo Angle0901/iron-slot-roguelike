@@ -24,6 +24,12 @@ export const RELICS_LIST: RelicDef[] = [
     name: '战神号角',
     icon: '📯',
     desc: '每场战斗第1回合伤害 ×1.6，且完美首杀额外金币翻倍'
+  },
+  {
+    id: 'visor',
+    name: '铁馆透视镜',
+    icon: '🥽',
+    desc: '永久掀开老虎机上下格 ? 预览，且每次进入新幕赠送 +2 ↕️微移'
   }
 ];
 

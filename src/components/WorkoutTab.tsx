@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { ACTIONS_MAP, getCoreActionsByPart } from '../data/actions';
 import { ECONOMY_CONFIG } from '../data/reels';
+import { StarterSquadDef } from '../data/units';
 import { previewWorkoutSet } from '../engine/workout';
 import { GameState, TrainingPart } from '../types/game';
 import { SetupActBanner } from './SetupActBanner';
@@ -8,6 +9,7 @@ import { SetupActBanner } from './SetupActBanner';
 interface WorkoutTabProps {
   state: GameState;
   onSelectPart: (part: TrainingPart) => void;
+  onPickStarter: (squadId: StarterSquadDef['id']) => void;
   onSelectAction: (actionId: string) => void;
   onSwitchSubstitute: (baseActionId: string, subActionId: string) => void;
   onLogSet: (
@@ -27,6 +29,7 @@ const CATEGORY_TAG: Record<string, { label: string; color: string }> = {
 export const WorkoutTab: React.FC<WorkoutTabProps> = ({
   state,
   onSelectPart,
+  onPickStarter,
   onSelectAction,
   onSwitchSubstitute,
   onLogSet
@@ -34,6 +37,8 @@ export const WorkoutTab: React.FC<WorkoutTabProps> = ({
   const [includeArms, setIncludeArms] = useState(true);
   const [showSubDrawer, setShowSubDrawer] = useState(false);
   const [showHistory, setShowHistory] = useState(false);
+  const [editingWeight, setEditingWeight] = useState(false);
+  const [weightInput, setWeightInput] = useState('');
 
   const part: TrainingPart = state.todayPart ?? 'chest';
   const coreActions = useMemo(
@@ -69,10 +74,14 @@ export const WorkoutTab: React.FC<WorkoutTabProps> = ({
     [state, action.id, weight, reps, isSubstitute]
   );
 
-  if (!state.todayPart) {
+  if (!state.todayPart || (state.act === 1 && !state.starterPicked)) {
     return (
       <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-        <SetupActBanner state={state} onSelectPart={onSelectPart} />
+        <SetupActBanner
+          state={state}
+          onSelectPart={onSelectPart}
+          onPickStarter={onPickStarter}
+        />
       </div>
     );
   }
@@ -177,20 +186,78 @@ export const WorkoutTab: React.FC<WorkoutTabProps> = ({
           </span>
         </div>
 
-        {/* 重量微调 */}
-        <div className="stepper-row">
+        {/* 重量微调：2.5kg / 5kg 双档 + 点击直输 */}
+        <div className="stepper-row-5">
           <button
-            className="step-btn"
-            onClick={() => adjustWeight(-action.stepWeight)}
+            className="step-btn sub-step"
+            onClick={() => adjustWeight(-5)}
           >
-            -{action.stepWeight}
+            -5
           </button>
-          <div className="step-val tabular">{formatWeightText()}</div>
           <button
             className="step-btn"
-            onClick={() => adjustWeight(action.stepWeight)}
+            onClick={() => adjustWeight(-2.5)}
           >
-            +{action.stepWeight}
+            -2.5
+          </button>
+          {editingWeight ? (
+            <input
+              type="number"
+              step="0.5"
+              autoFocus
+              value={weightInput}
+              onChange={(e) => setWeightInput(e.target.value)}
+              onBlur={() => {
+                const parsed = parseFloat(weightInput);
+                if (!Number.isNaN(parsed)) {
+                  setWeight(
+                    action.weightMode === 'bodyweight_plus'
+                      ? Math.max(-45, parsed)
+                      : Math.max(1, parsed)
+                  );
+                }
+                setEditingWeight(false);
+              }}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') {
+                  (e.target as HTMLInputElement).blur();
+                }
+              }}
+              style={{
+                width: '100%',
+                height: 46,
+                textAlign: 'center',
+                fontSize: 20,
+                fontWeight: 800,
+                background: '#0d1016',
+                color: '#facc15',
+                border: '2px solid #facc15',
+                borderRadius: 6
+              }}
+            />
+          ) : (
+            <div
+              className="step-val tabular"
+              onClick={() => {
+                setWeightInput(String(weight));
+                setEditingWeight(true);
+              }}
+              title="点此直接输入重量"
+            >
+              {formatWeightText()}
+            </div>
+          )}
+          <button
+            className="step-btn"
+            onClick={() => adjustWeight(2.5)}
+          >
+            +2.5
+          </button>
+          <button
+            className="step-btn sub-step"
+            onClick={() => adjustWeight(5)}
+          >
+            +5
           </button>
         </div>
 

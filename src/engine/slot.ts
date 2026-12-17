@@ -139,12 +139,31 @@ export function findWinningPositions(
   return candidates[Math.floor(rng() * candidates.length)];
 }
 
-/** 拉动一次老虎机（处于 ADJUSTING 时不可重拉，需先结算） */
+/** 是否已解锁透视老虎机上下半格（持有 J16 铁馆老油条 或 遗物 铁馆透视镜） */
+export function hasReelPeek(state: GameState): boolean {
+  return (
+    state.relics.includes('visor') ||
+    state.jokers.some((j) => j.jokerId === 'J16')
+  );
+}
+
+/** 当前波次还剩多少次拉杆配额（第 5 波 Boss 为不限次数 All-In） */
+export function getRemainingWaveSpins(state: GameState): number {
+  if (state.waveIndex >= 4) {
+    return Infinity;
+  }
+  return Math.max(0, state.waveSpinLimit - state.waveSpinsUsed);
+}
+
+/** 拉动一次老虎机（处于 ADJUSTING 或超过本波配额时不可拉） */
 export function spinSlots(
   state: GameState,
   rng: () => number = Math.random
 ): { state: GameState; usedGoldSpin: boolean; usedAnvilGuarantee: boolean } {
   if (state.slotPhase === 'ADJUSTING') {
+    return { state, usedGoldSpin: false, usedAnvilGuarantee: false };
+  }
+  if (state.waveIndex < 4 && state.waveSpinsUsed >= state.waveSpinLimit) {
     return { state, usedGoldSpin: false, usedAnvilGuarantee: false };
   }
 
@@ -186,6 +205,7 @@ export function spinSlots(
       reelPositions: nextPos,
       slotPhase: 'ADJUSTING',
       spinIsGold: usedGoldSpin,
+      waveSpinsUsed: state.waveSpinsUsed + 1,
       runStats: {
         ...state.runStats,
         totalSpins: state.runStats.totalSpins + 1

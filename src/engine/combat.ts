@@ -1,4 +1,5 @@
 import { JOKERS_MAP } from '../data/jokers';
+import { ECONOMY_CONFIG } from '../data/reels';
 import { UNITS_MAP } from '../data/units';
 import { getWaveDef } from '../data/waves';
 import {
@@ -32,6 +33,7 @@ export function createCombatSession(state: GameState): CombatSession {
     isFirstClear: !state.waveAttempted,
     isPerfectClear: false,
     bonusGoldEarned: 0,
+    speedBonusGold: 0,
     bonusRerollsEarned: 0
   };
 }
@@ -163,7 +165,8 @@ export function resolveCombatRound(
       shieldAfter: shield,
       enemyHpAfter: enemyHp,
       armyHpAfter: armyHp,
-      isHighlight: true
+      isHighlight: true,
+      impactLevel: 'mult'
     });
   }
 
@@ -245,7 +248,8 @@ export function resolveCombatRound(
       multAfter: mult,
       shieldAfter: shield,
       enemyHpAfter: enemyHp,
-      armyHpAfter: armyHp
+      armyHpAfter: armyHp,
+      impactLevel: xMult > 1 ? 'mult' : 'normal'
     });
   }
 
@@ -442,6 +446,17 @@ export function resolveCombatRound(
         }
         break;
       }
+      case 'J16': {
+        const n = state.runStats.totalNudgesUsed;
+        if (n > 0) {
+          dChips = 20 * n;
+          chips += dChips;
+          detail = `已解锁透视，微移 ${n} 次 → +${dChips} 筹码`;
+        } else {
+          detail = '已解锁上下格透视！';
+        }
+        break;
+      }
     }
 
     steps.push({
@@ -461,7 +476,8 @@ export function resolveCombatRound(
       shieldAfter: shield,
       enemyHpAfter: enemyHp,
       armyHpAfter: armyHp,
-      isHighlight: mMult > 1 || dAddMult >= 6
+      isHighlight: mMult > 1 || dAddMult >= 6,
+      impactLevel: mMult > 1 ? 'mult' : 'normal'
     });
   });
 
@@ -484,7 +500,8 @@ export function resolveCombatRound(
       shieldAfter: shield,
       enemyHpAfter: enemyHp,
       armyHpAfter: armyHp,
-      isHighlight: true
+      isHighlight: true,
+      impactLevel: 'mult'
     });
   }
 
@@ -521,7 +538,8 @@ export function resolveCombatRound(
     shieldAfter: shield,
     enemyHpAfter: enemyHp,
     armyHpAfter: armyHp,
-    isHighlight: true
+    isHighlight: true,
+    impactLevel: 'boom'
   });
 
   // 5. 若敌人未死，敌方发动反击 + 检测 J02 反震伤
@@ -582,7 +600,8 @@ export function resolveCombatRound(
         shieldAfter: shieldRemainingAfterHit,
         enemyHpAfter: enemyHp,
         armyHpAfter: armyHp,
-        isHighlight: true
+        isHighlight: true,
+        impactLevel: 'boom'
       });
     }
 
@@ -603,6 +622,7 @@ export function resolveCombatRound(
   };
   let isPerfectClear = false;
   let bonusGoldEarned = 0;
+  let speedBonusGold = 0;
   let bonusRerollsEarned = 0;
 
   if (enemyHp <= 0) {
@@ -616,7 +636,13 @@ export function resolveCombatRound(
     const perfectReroll = isPerfect ? 1 : 0;
     const eliteReroll = wave.isElite && session.isFirstClear ? 1 : 0;
 
-    bonusGoldEarned = wave.rewardGold + perfectGold;
+    // 省抽速通勇气奖（前 4 波且首次通关：每省下 1 杆额外奖 +5💰）
+    if (!wave.isBoss && session.isFirstClear) {
+      const savedSpins = Math.max(0, state.waveSpinLimit - state.waveSpinsUsed);
+      speedBonusGold = savedSpins * ECONOMY_CONFIG.speedBonusGoldPerSpin;
+    }
+
+    bonusGoldEarned = wave.rewardGold + perfectGold + speedBonusGold;
     bonusRerollsEarned = perfectReroll + eliteReroll;
 
     const healedHp = Math.min(
@@ -634,12 +660,16 @@ export function resolveCombatRound(
       waveAttempted: false
     };
   } else if (armyHp <= 0 || round >= 3) {
-    // 软败北：撤回备战区补满最低保底血量，不删档
+    // 软败北：撤回备战区补满最低保底血量，并临时追加 +2 杆救场配额，绝不死档
     status = 'DEFEAT';
     nextState = {
       ...nextState,
       armyHp: Math.max(Math.floor(state.armyMaxHp * 0.8), state.armyHp),
-      waveAttempted: true
+      waveAttempted: true,
+      waveSpinLimit:
+        state.waveIndex < 4
+          ? state.waveSpinLimit + ECONOMY_CONFIG.defeatExtraSpins
+          : state.waveSpinLimit
     };
   } else {
     nextRound = (round + 1) as 1 | 2 | 3;
@@ -664,6 +694,7 @@ export function resolveCombatRound(
       totalDamageDealt: session.totalDamageDealt + (session.enemyHp - enemyHp),
       isPerfectClear,
       bonusGoldEarned,
+      speedBonusGold,
       bonusRerollsEarned
     }
   };

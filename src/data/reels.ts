@@ -76,5 +76,9 @@ export const ECONOMY_CONFIG = {
   maxSubRewardsPerAct: 3,
   armyMaxSlots: 5,
   baseJokerSlots: 5,
-  beltJokerSlots: 6
+  beltJokerSlots: 6,
+  waveSpinLimitBase: 4,
+  bossWaveSpinLimit: 999,
+  defeatExtraSpins: 2,
+  speedBonusGoldPerSpin: 5
 };

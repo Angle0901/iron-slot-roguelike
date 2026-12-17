@@ -1,11 +1,14 @@
 import { getCoreActionsByPart } from '../data/actions';
+import { ECONOMY_CONFIG } from '../data/reels';
 import { RELICS_LIST } from '../data/relics';
+import { STARTER_SQUADS, StarterSquadDef } from '../data/units';
 import {
   ActionHistoryMap,
   GameState,
   RelicId,
   TrainingPart
 } from '../types/game';
+import { createArmyUnit } from './army';
 import { generateShopOffers } from './shop';
 
 export const STATE_VERSION = 1;
@@ -33,6 +36,9 @@ export function createInitialGameState(
     waveIndex: 0,
     todayPart: null,
     completedParts: [],
+    starterPicked: false,
+    waveSpinLimit: ECONOMY_CONFIG.waveSpinLimitBase,
+    waveSpinsUsed: 0,
     armyHp: 100,
     armyMaxHp: 100,
     waveAttempted: false,
@@ -95,6 +101,23 @@ export function selectTrainingPart(
   };
 }
 
+/** 选择开局 3 选 1 初始 2 兵小队，避免 0 兵起手坐牢 */
+export function pickStarterSquad(
+  state: GameState,
+  squadId: StarterSquadDef['id']
+): GameState {
+  const squad =
+    STARTER_SQUADS.find((s) => s.id === squadId) ?? STARTER_SQUADS[0];
+  const nextArmy = [...state.army];
+  nextArmy[0] = createArmyUnit(squad.units[0], 1);
+  nextArmy[1] = createArmyUnit(squad.units[1], 1);
+  return {
+    ...state,
+    starterPicked: true,
+    army: nextArmy
+  };
+}
+
 /** 抽取 3 选 1 Boss 遗物 */
 export function rollRelicChoices(
   owned: RelicId[],
@@ -111,9 +134,15 @@ export function advanceAfterWaveVictory(
   rng: () => number = Math.random
 ): GameState {
   if (state.waveIndex < 4) {
+    const nextWaveIdx = state.waveIndex + 1;
     return {
       ...state,
-      waveIndex: state.waveIndex + 1,
+      waveIndex: nextWaveIdx,
+      waveSpinsUsed: 0,
+      waveSpinLimit:
+        nextWaveIdx >= 4
+          ? ECONOMY_CONFIG.bossWaveSpinLimit
+          : ECONOMY_CONFIG.waveSpinLimitBase,
       waveAttempted: false,
       shopOffers: generateShopOffers(state, rng)
     };
@@ -164,13 +193,17 @@ export function claimRelicAndStartNextAct(
   const nextRelics = state.relics.includes(relicId)
     ? state.relics
     : [...state.relics, relicId];
+  const bonusNudgeFromVisor = nextRelics.includes('visor') ? 2 : 0;
 
   const nextState: GameState = {
     ...state,
     act: nextAct,
     waveIndex: 0,
+    waveSpinsUsed: 0,
+    waveSpinLimit: ECONOMY_CONFIG.waveSpinLimitBase,
     todayPart: null,
     completedParts: nextCompleted,
+    nudges: state.nudges + bonusNudgeFromVisor,
     armyMaxHp: nextMaxHp,
     armyHp: nextMaxHp,
     waveAttempted: false,

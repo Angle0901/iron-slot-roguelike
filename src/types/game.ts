@@ -97,7 +97,7 @@ export interface JokerInstance {
   stacks: number;
 }
 
-export type RelicId = 'belt' | 'gold_reel' | 'plate' | 'horn';
+export type RelicId = 'belt' | 'gold_reel' | 'plate' | 'horn' | 'visor';
 
 export interface RelicDef {
   id: RelicId;
@@ -182,6 +182,7 @@ export interface CombatStepEvent {
   enemyHpAfter: number;
   armyHpAfter: number;
   isHighlight?: boolean;
+  impactLevel?: 'normal' | 'mult' | 'boom';
 }
 
 export interface CombatSession {
@@ -200,6 +201,7 @@ export interface CombatSession {
   isFirstClear: boolean;
   isPerfectClear: boolean;
   bonusGoldEarned: number;
+  speedBonusGold: number;
   bonusRerollsEarned: number;
 }
 
@@ -238,6 +240,9 @@ export interface GameState {
   waveIndex: number; // 0..4
   todayPart: TrainingPart | null;
   completedParts: TrainingPart[];
+  starterPicked: boolean;
+  waveSpinLimit: number;
+  waveSpinsUsed: number;
   armyHp: number;
   armyMaxHp: number;
   waveAttempted: boolean;

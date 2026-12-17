@@ -6,6 +6,8 @@ import {
   getActiveReels,
   getGridFromPositions,
   getReelWindow,
+  getRemainingWaveSpins,
+  hasReelPeek,
   nudgeReel,
   settleSlotSpin,
   spinSlots
@@ -103,5 +105,34 @@ describe('slot machine engine', () => {
       expect(summary.bonusGold).toBeGreaterThanOrEqual(18);
     }
     expect(settled.slotPhase).toBe('IDLE');
+  });
+
+  it('enforces 4-spin wave quota on waves 1-4, unlimited on Boss, and locks reel peek behind J16/visor', () => {
+    let s = createInitialGameState();
+    s.spins = 10;
+    expect(hasReelPeek(s)).toBe(false);
+    expect(getRemainingWaveSpins(s)).toBe(4);
+
+    for (let i = 0; i < 4; i++) {
+      s = spinSlots(s).state;
+      s = settleSlotSpin(s).state;
+    }
+    expect(s.waveSpinsUsed).toBe(4);
+    expect(getRemainingWaveSpins(s)).toBe(0);
+
+    // 第 5 次拉杆被配额拦截
+    const blocked = spinSlots(s);
+    expect(blocked.state.slotPhase).toBe('IDLE');
+    expect(blocked.state.spins).toBe(6);
+
+    // 装备 J16 或 visor 解锁透视
+    s.jokers.push({ uid: 'j16', jokerId: 'J16', stacks: 0 });
+    expect(hasReelPeek(s)).toBe(true);
+
+    // 第 5 波 Boss 解除拉杆上限
+    s.waveIndex = 4;
+    expect(getRemainingWaveSpins(s)).toBe(Infinity);
+    const bossSpin = spinSlots(s);
+    expect(bossSpin.state.slotPhase).toBe('ADJUSTING');
   });
 });

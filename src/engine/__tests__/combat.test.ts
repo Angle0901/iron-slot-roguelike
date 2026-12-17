@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { createArmyUnit, feedUnitWithFodder } from '../army';
-import { createInitialGameState, getArmyMaxHpForAct } from '../campaign';
+import {
+  createInitialGameState,
+  getArmyMaxHpForAct,
+  pickStarterSquad
+} from '../campaign';
 import { createCombatSession, resolveCombatRound } from '../combat';
 
 describe('combat and scaling engine', () => {
@@ -157,5 +161,40 @@ describe('combat and scaling engine', () => {
       sesSwarm = res.nextSession;
     }
     expect(sesSwarm.status).toBe('VICTORY');
+  });
+
+  it('grants speed bonus gold for unused wave spins, J16 chips, and +2 spins on defeat', () => {
+    let s = pickStarterSquad(createInitialGameState(), 'iron_guard');
+    expect(s.starterPicked).toBe(true);
+    expect(s.army[0]?.unitId).toBe('shield');
+    expect(s.army[1]?.unitId).toBe('ranger');
+
+    // J16 按累计微移给筹码；少摇 3 杆速通 1-1（HP 320）获得 3*5 = +15💰
+    s.waveSpinsUsed = 1;
+    s.runStats.totalNudgesUsed = 5;
+    s.jokers = [
+      { uid: 'j16', jokerId: 'J16', stacks: 0 },
+      { uid: 'j15', jokerId: 'J15', stacks: 0 }
+    ];
+    s.runStats.prActionIds = ['chest_bb_bench'];
+
+    const ses = createCombatSession(s);
+    const res = resolveCombatRound(s, ses);
+    expect(res.nextSession.status).toBe('VICTORY');
+    expect(res.nextSession.speedBonusGold).toBe(15);
+
+    // 战败后临时解锁 +2 杆救场配额，且再次重打不再发省抽奖
+    let failState = createInitialGameState();
+    failState.waveIndex = 2; // 3,600 HP 精英怪，空军团必败
+    failState.army = [createArmyUnit('shield', 1), null, null, null, null];
+    let failSes = createCombatSession(failState);
+    for (let r = 0; r < 3 && failSes.status === 'READY'; r++) {
+      const rRes = resolveCombatRound(failState, failSes);
+      failState = rRes.nextState;
+      failSes = rRes.nextSession;
+    }
+    expect(failSes.status).toBe('DEFEAT');
+    expect(failState.waveAttempted).toBe(true);
+    expect(failState.waveSpinLimit).toBe(6);
   });
 });

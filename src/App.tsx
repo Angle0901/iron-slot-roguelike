@@ -17,6 +17,7 @@ import { playTone } from './engine/audio';
 import {
   advanceAfterWaveVictory,
   claimRelicAndStartNextAct,
+  pickStarterSquad,
   selectTrainingPart,
   startNewExpedition
 } from './engine/campaign';
@@ -159,6 +160,9 @@ export default function App() {
             onSelectPart={(part: TrainingPart) =>
               setState((s) => selectTrainingPart(s, part))
             }
+            onPickStarter={(squadId) =>
+              setState((s) => pickStarterSquad(s, squadId))
+            }
             onSelectAction={(id: string) =>
               setState((s) => ({ ...s, selectedActionId: id }))
             }
@@ -178,21 +182,25 @@ export default function App() {
         ) : (
           <BattleTab
             state={state}
+            onSelectPart={(part: TrainingPart) =>
+              setState((s) => selectTrainingPart(s, part))
+            }
+            onPickStarter={(squadId) =>
+              setState((s) => pickStarterSquad(s, squadId))
+            }
             onSpin={() => {
               const res = spinSlots(state);
               setState(res.state);
-              playTone(state.soundEnabled, 340, 70);
             }}
             onNudge={(col, dir) => {
               setState((s) => nudgeReel(s, col, dir));
-              playTone(state.soundEnabled, 500, 45);
             }}
             onSettleSpin={() => {
               const { state: next, summary } = settleSlotSpin(state);
               setState(next);
               if (summary.matches.length >= 2) {
                 triggerShake(false);
-                playTone(state.soundEnabled, 620, 110);
+                playTone(state.soundEnabled, 659.25, 110);
               }
             }}
             onDeployPending={(pUid, slotIdx) =>

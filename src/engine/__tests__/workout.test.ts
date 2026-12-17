@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ACTIONS_MAP } from '../../data/actions';
+import { ACTIONS_LIST, ACTIONS_MAP } from '../../data/actions';
 import { createInitialGameState } from '../campaign';
 import {
   calcEffectiveVolume,
@@ -109,5 +109,11 @@ describe('workout engine', () => {
     }
     const overCap = recordWorkoutSet(s, 'chest_bb_bench', 60, 8, false);
     expect(overCap.record.goldEarned).toBe(6);
+  });
+
+  it('uses 2.5kg as the uniform stepWeight across all gym actions', () => {
+    for (const action of ACTIONS_LIST) {
+      expect(action.stepWeight).toBe(2.5);
+    }
   });
 });

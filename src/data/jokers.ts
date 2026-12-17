@@ -149,6 +149,15 @@ export const JOKERS_LIST: JokerDef[] = [
     archetype: 'gym',
     icon: '🔥',
     desc: '本局触发真实 PR 即激活 ×2.2；每多破1个不同动作的 PR 再 +0.5× 倍率'
+  },
+  {
+    id: 'J16',
+    name: '铁馆老油条',
+    rarity: 'rare',
+    cost: 35,
+    archetype: 'slot',
+    icon: '🕶️',
+    desc: '【透视】掀开老虎机上下格 ? 预览；本局每次微移额外 +20 筹码'
   }
 ];
 
