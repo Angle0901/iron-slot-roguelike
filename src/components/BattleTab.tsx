@@ -317,11 +317,15 @@ export const BattleTab: React.FC<BattleTabProps> = ({
         playChipPop(state.soundEnabled, idx);
       }
 
-      let nextDelay = idx < 2 ? 300 : idx < 5 ? 215 : 150;
-      if (st.impactLevel === 'mult') {
+      let nextDelay = idx < 2 ? 320 : idx < 5 ? 240 : 185;
+      if (st.damageEnemy > 0) {
+        nextDelay = 560;
+      } else if (st.sourceType === 'enemy' && st.label.includes('反击')) {
+        nextDelay = 460;
+      } else if (st.impactLevel === 'mult') {
         nextDelay = 380;
       } else if (st.impactLevel === 'boom') {
-        nextDelay = 320;
+        nextDelay = 340;
       }
 
       animTimerRef.current = window.setTimeout(() => runStep(idx + 1), nextDelay);
