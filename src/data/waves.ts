@@ -5,7 +5,7 @@ export const WAVES_CONFIG: WaveDef[] = [
   {
     act: 1,
     waveIndex: 0,
-    name: '1-1 铁锈史莱姆群',
+    name: '1-1 锈链石魔',
     hp: 320,
     atk: 12,
     rewardGold: 10,
@@ -16,7 +16,7 @@ export const WAVES_CONFIG: WaveDef[] = [
   {
     act: 1,
     waveIndex: 1,
-    name: '1-2 杠铃片傀儡',
+    name: '1-2 枯骨剑灵',
     hp: 1200,
     atk: 20,
     rewardGold: 12,
@@ -27,7 +27,7 @@ export const WAVES_CONFIG: WaveDef[] = [
   {
     act: 1,
     waveIndex: 2,
-    name: '1-3 哑铃双头犬（精英）',
+    name: '1-3 裂岩重枷魔像（精英）',
     hp: 3600,
     atk: 28,
     rewardGold: 18,
@@ -39,7 +39,7 @@ export const WAVES_CONFIG: WaveDef[] = [
   {
     act: 1,
     waveIndex: 3,
-    name: '1-4 绳索绞杀者',
+    name: '1-4 绞链怨魂',
     hp: 10000,
     atk: 35,
     rewardGold: 15,
@@ -50,7 +50,7 @@ export const WAVES_CONFIG: WaveDef[] = [
   {
     act: 1,
     waveIndex: 4,
-    name: '1-5 Boss·史密斯重锤守卫',
+    name: '1-5 Boss·铁枷石魔典狱长',
     hp: 32000,
     atk: 42,
     rewardGold: 30,
@@ -64,7 +64,7 @@ export const WAVES_CONFIG: WaveDef[] = [
   {
     act: 2,
     waveIndex: 0,
-    name: '2-1 铁链巡逻兵',
+    name: '2-1 锈剑游魂',
     hp: 45000,
     atk: 40,
     rewardGold: 15,
@@ -75,7 +75,7 @@ export const WAVES_CONFIG: WaveDef[] = [
   {
     act: 2,
     waveIndex: 1,
-    name: '2-2 哑铃重甲兵',
+    name: '2-2 铁甲岩傀',
     hp: 90000,
     atk: 48,
     rewardGold: 18,
@@ -86,7 +86,7 @@ export const WAVES_CONFIG: WaveDef[] = [
   {
     act: 2,
     waveIndex: 2,
-    name: '2-3 龙门双斧卫（精英）',
+    name: '2-3 锁喉尸剑士（精英）',
     hp: 160000,
     atk: 56,
     rewardGold: 25,
@@ -98,7 +98,7 @@ export const WAVES_CONFIG: WaveDef[] = [
   {
     act: 2,
     waveIndex: 3,
-    name: '2-4 铁屑吞噬兽',
+    name: '2-4 碎石暴徒魔像',
     hp: 260000,
     atk: 64,
     rewardGold: 20,
@@ -109,7 +109,7 @@ export const WAVES_CONFIG: WaveDef[] = [
   {
     act: 2,
     waveIndex: 4,
-    name: '2-5 Boss·深渊龙门巨魔',
+    name: '2-5 Boss·深渊枷锁领主',
     hp: 480000,
     atk: 72,
     rewardGold: 45,
@@ -123,7 +123,7 @@ export const WAVES_CONFIG: WaveDef[] = [
   {
     act: 3,
     waveIndex: 0,
-    name: '3-1 铁馆近卫军',
+    name: '3-1 圣殿岩铁近卫',
     hp: 600000,
     atk: 75,
     rewardGold: 20,
@@ -134,7 +134,7 @@ export const WAVES_CONFIG: WaveDef[] = [
   {
     act: 3,
     waveIndex: 1,
-    name: '3-2 熔炉铁匠',
+    name: '3-2 灰烬断剑亡灵',
     hp: 1050000,
     atk: 85,
     rewardGold: 22,
@@ -145,7 +145,7 @@ export const WAVES_CONFIG: WaveDef[] = [
   {
     act: 3,
     waveIndex: 2,
-    name: '3-3 重铸双子像（精英）',
+    name: '3-3 黑曜锁链巨傀（精英）',
     hp: 1650000,
     atk: 95,
     rewardGold: 30,
@@ -157,7 +157,7 @@ export const WAVES_CONFIG: WaveDef[] = [
   {
     act: 3,
     waveIndex: 3,
-    name: '3-4 奥林匹斯门神',
+    name: '3-4 铁砧殿前死灵',
     hp: 2400000,
     atk: 105,
     rewardGold: 25,
@@ -168,7 +168,7 @@ export const WAVES_CONFIG: WaveDef[] = [
   {
     act: 3,
     waveIndex: 4,
-    name: '3-5 终极巨像·奥林匹斯铁砧',
+    name: '3-5 终焉巨像·荆棘铁砧',
     hp: 3600000,
     atk: 115,
     rewardGold: 0,

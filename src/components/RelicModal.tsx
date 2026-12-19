@@ -23,7 +23,7 @@ export const RelicModal: React.FC<RelicModalProps> = ({
             🏆 三幕大远征通关！
           </div>
           <div style={{ fontSize: 13, color: '#d1d5db' }}>
-            你带队砸穿了「终极巨像·奥林匹斯铁砧」！
+            你带队砸穿了「终焉巨像·荆棘铁砧」！
           </div>
           <div className="box tabular" style={{ fontSize: 13, lineHeight: 1.7 }}>
             <div>总练组数：{state.runStats.totalSetsLogged} 组</div>

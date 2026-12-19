@@ -66,7 +66,7 @@ export function getWaveEnemyArt(
   waveIndex: number
 ): WaveEnemyArtSpec {
   const isBoss = waveIndex >= 4;
-  const isElite = waveIndex === 3;
+  const isElite = waveIndex === 2;
 
   if (act === 1) {
     if (isBoss) {

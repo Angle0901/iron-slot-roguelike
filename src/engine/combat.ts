@@ -49,7 +49,7 @@ export function createCombatSession(state: GameState): CombatSession {
 }
 
 /** 计算单位在指定站位下的单次触发数值（含 5 种吞噬印记 & 10 种 Lv5 转职） */
-function evaluateUnitTrigger(
+export function evaluateUnitTrigger(
   unit: ArmySlotUnit,
   slotIndex: number,
   army: (ArmySlotUnit | null)[],

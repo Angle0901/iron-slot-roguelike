@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest';
+import { getWaveEnemyArt } from '../../assets/artAssets';
 import { JOKERS_LIST, JOKERS_MAP } from '../../data/jokers';
+import { JOKER_LORE, PROMOTION_LORE, UNIT_LORE } from '../../data/lore';
+import { PROMOTIONS_LIST, UNITS_LIST } from '../../data/units';
 import { createArmyUnit, feedUnitWithFodder, promoteArmyUnit } from '../army';
 import {
   createInitialGameState,
@@ -7,6 +10,7 @@ import {
   pickStarterSquad
 } from '../campaign';
 import { createCombatSession, resolveCombatRound } from '../combat';
+import { inspectArmyUnit, inspectJokerCard } from '../inspect';
 import { JOKER_EFFECTS } from '../jokerEffects';
 import { getJokerCost } from '../shop';
 import { createDefaultMetaProgress, unlockAscensionOnVictory } from '../storage';
@@ -310,5 +314,46 @@ describe('combat and scaling engine', () => {
     meta = unlockAscensionOnVictory(meta, 0);
     expect(meta.unlockedAscension).toBe(1);
     expect(meta.totalRunsWon).toBe(1);
+  });
+
+  it('provides lore and live inspection data for all units, promotions, jokers, and elite wave art', () => {
+    for (const u of UNITS_LIST) {
+      expect(UNIT_LORE[u.id].epitaph.length).toBeGreaterThan(2);
+      expect(UNIT_LORE[u.id].story.length).toBeGreaterThan(10);
+    }
+    for (const p of PROMOTIONS_LIST) {
+      expect(PROMOTION_LORE[p.id].length).toBeGreaterThan(10);
+    }
+    for (const j of JOKERS_LIST) {
+      expect(JOKER_LORE[j.id]?.length).toBeGreaterThan(10);
+    }
+
+    // 所有 3 幕第 3 波（waveIndex = 2）均应命中精英变体样式
+    for (const act of [1, 2, 3] as const) {
+      expect(getWaveEnemyArt(act, 2).variantClass).toBe('enemy-var-elite');
+    }
+
+    const s = createInitialGameState();
+    s.army = [
+      createArmyUnit('shield', 2),
+      createArmyUnit('ranger', 2),
+      createArmyUnit('mage', 2),
+      createArmyUnit('banner', 2),
+      createArmyUnit('devourer', 2)
+    ];
+    for (let idx = 0; idx < 5; idx++) {
+      const uInfo = inspectArmyUnit(s, idx, null);
+      expect(uInfo).not.toBeNull();
+      expect(uInfo!.story.length).toBeGreaterThan(10);
+      expect(uInfo!.chips).toBeGreaterThan(0);
+    }
+
+    for (const j of JOKERS_LIST) {
+      s.jokers = [{ uid: `insp-${j.id}`, jokerId: j.id, stacks: 2 }];
+      const jInfo = inspectJokerCard(s, 0, null);
+      expect(jInfo).not.toBeNull();
+      expect(jInfo!.liveDetail.length).toBeGreaterThan(0);
+      expect(jInfo!.story.length).toBeGreaterThan(10);
+    }
   });
 });

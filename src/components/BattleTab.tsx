@@ -39,6 +39,7 @@ import {
 } from '../types/game';
 import { SYMBOL_ART_MAP, UNIT_ART_MAP } from '../assets/artAssets';
 import { BattleArena } from './BattleArena';
+import { CardDetailModal, InspectTarget } from './CardDetailModal';
 import { SetupActBanner } from './SetupActBanner';
 
 interface BattleTabProps {
@@ -128,6 +129,7 @@ export const BattleTab: React.FC<BattleTabProps> = ({
   const [selectedArmyIdx, setSelectedArmyIdx] = useState<number | null>(null);
   const [devourSourceIdx, setDevourSourceIdx] = useState<number | null>(null);
   const [selectedJokerIdx, setSelectedJokerIdx] = useState<number | null>(null);
+  const [inspectTarget, setInspectTarget] = useState<InspectTarget | null>(null);
 
   const [colSpinning, setColSpinning] = useState<[boolean, boolean, boolean]>([
     false,
@@ -335,10 +337,9 @@ export const BattleTab: React.FC<BattleTabProps> = ({
   };
 
   const handleArmySlotClick = (slotIdx: number) => {
-    if (combat) return;
     const targetUnit = state.army[slotIdx];
 
-    if (currentPending) {
+    if (!combat && currentPending) {
       if (!targetUnit) {
         onDeployPending(currentPending.uid, slotIdx);
       } else {
@@ -347,7 +348,7 @@ export const BattleTab: React.FC<BattleTabProps> = ({
       return;
     }
 
-    if (devourSourceIdx !== null) {
+    if (!combat && devourSourceIdx !== null) {
       if (slotIdx === devourSourceIdx) {
         setDevourSourceIdx(null);
         return;
@@ -360,32 +361,33 @@ export const BattleTab: React.FC<BattleTabProps> = ({
       return;
     }
 
-    if (selectedArmyIdx === null) {
-      if (targetUnit) setSelectedArmyIdx(slotIdx);
-      return;
-    }
-
-    if (selectedArmyIdx === slotIdx) {
+    if (!combat && selectedArmyIdx !== null) {
+      if (selectedArmyIdx === slotIdx) {
+        setSelectedArmyIdx(null);
+        return;
+      }
+      onSwapArmy(selectedArmyIdx, slotIdx);
       setSelectedArmyIdx(null);
       return;
     }
 
-    onSwapArmy(selectedArmyIdx, slotIdx);
-    setSelectedArmyIdx(null);
+    // 正常浏览态：战斗中与备战态均可点击查看英雄实时属性与故事档案
+    if (targetUnit) {
+      setInspectTarget({ type: 'unit', slotIndex: slotIdx });
+    }
   };
 
   const handleJokerSlotClick = (idx: number) => {
-    if (combat) return;
-    if (selectedJokerIdx === null) {
-      setSelectedJokerIdx(idx);
-      return;
-    }
-    if (selectedJokerIdx === idx) {
+    if (!combat && selectedJokerIdx !== null) {
+      if (selectedJokerIdx === idx) {
+        setSelectedJokerIdx(null);
+        return;
+      }
+      onSwapJokers(selectedJokerIdx, idx);
       setSelectedJokerIdx(null);
       return;
     }
-    onSwapJokers(selectedJokerIdx, idx);
-    setSelectedJokerIdx(null);
+    setInspectTarget({ type: 'joker', jokerIndex: idx });
   };
 
   const displayEnemyHp = combat ? animEnemyHp : wave.hp;
@@ -410,9 +412,9 @@ export const BattleTab: React.FC<BattleTabProps> = ({
     !isBossWave && !state.waveAttempted
       ? remainingWaveSpins * ECONOMY_CONFIG.speedBonusGoldPerSpin
       : 0;
-  const hasOtherTeammates =
-    selectedArmyIdx !== null &&
-    state.army.some((u, idx) => u !== null && idx !== selectedArmyIdx);
+  const occupiedArmyCount = state.army.filter((u) => u !== null).length;
+  const canSwapArmy = occupiedArmyCount > 0 && state.army.length > 1;
+  const canDevourArmy = occupiedArmyCount >= 2;
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 7 }}>
@@ -781,38 +783,21 @@ export const BattleTab: React.FC<BattleTabProps> = ({
                 取消
               </button>
             </>
-          ) : (
+          ) : selectedArmyIdx !== null && state.army[selectedArmyIdx] && !combat ? (
             <>
-              <span>军团出战席（左→右出击 · 🚩加持右侧）</span>
-              {selectedArmyIdx !== null && state.army[selectedArmyIdx] && !combat && (
-                <span style={{ display: 'flex', gap: 6 }}>
-                  {hasOtherTeammates && (
-                    <button
-                      className="icon-btn"
-                      style={{
-                        fontSize: 11,
-                        padding: '1px 6px',
-                        color: 'var(--crimson-hi)',
-                        borderColor: 'var(--crimson)'
-                      }}
-                      onClick={() => setDevourSourceIdx(selectedArmyIdx)}
-                    >
-                      🍖喂给队友
-                    </button>
-                  )}
-                  <button
-                    className="icon-btn"
-                    style={{ fontSize: 11, padding: '1px 6px', color: 'var(--bronze)' }}
-                    onClick={() => {
-                      onSellArmy(selectedArmyIdx);
-                      setSelectedArmyIdx(null);
-                    }}
-                  >
-                    卖+{ECONOMY_CONFIG.unitSellGold}💰
-                  </button>
-                </span>
-              )}
+              <span style={{ fontWeight: 800, color: 'var(--iron-blue-hi)' }}>
+                ⇄ 已选定第 {selectedArmyIdx + 1} 席，点另一席位换位
+              </span>
+              <button
+                className="icon-btn"
+                style={{ fontSize: 11, padding: '1px 6px' }}
+                onClick={() => setSelectedArmyIdx(null)}
+              >
+                取消
+              </button>
             </>
+          ) : (
+            <span>军团出战席（点兵看档案 · 🚩加持右侧）</span>
           )}
         </div>
 
@@ -942,25 +927,23 @@ export const BattleTab: React.FC<BattleTabProps> = ({
             marginBottom: 4
           }}
         >
-          <span>
-            铁馆小丑牌 {state.jokers.length}/{maxJokerSlots}（+倍率放左 · ×倍率放右）
-          </span>
-          {selectedJokerIdx !== null && state.jokers[selectedJokerIdx] && !combat && (
-            <button
-              className="icon-btn"
-              style={{ fontSize: 11, padding: '1px 6px', color: 'var(--bronze)' }}
-              onClick={() => {
-                onSellJoker(state.jokers[selectedJokerIdx].uid);
-                setSelectedJokerIdx(null);
-              }}
-            >
-              卖+
-              {Math.floor(
-                (JOKERS_MAP[state.jokers[selectedJokerIdx].jokerId]?.cost ?? 20) *
-                  0.5
-              )}
-              💰
-            </button>
+          {selectedJokerIdx !== null && state.jokers[selectedJokerIdx] && !combat ? (
+            <>
+              <span style={{ fontWeight: 800, color: 'var(--bronze)' }}>
+                ⇄ 已选定第 {selectedJokerIdx + 1} 槽，点另一张牌换位
+              </span>
+              <button
+                className="icon-btn"
+                style={{ fontSize: 11, padding: '1px 6px' }}
+                onClick={() => setSelectedJokerIdx(null)}
+              >
+                取消
+              </button>
+            </>
+          ) : (
+            <span>
+              铁馆小丑牌 {state.jokers.length}/{maxJokerSlots}（点牌看档案 · +放左 ×放右）
+            </span>
           )}
         </div>
 
@@ -1052,6 +1035,37 @@ export const BattleTab: React.FC<BattleTabProps> = ({
           </div>
         )}
       </div>
+      <CardDetailModal
+        target={inspectTarget}
+        state={state}
+        combat={combat}
+        canSwapArmy={canSwapArmy}
+        canDevourArmy={canDevourArmy}
+        onClose={() => setInspectTarget(null)}
+        onStartSwapUnit={(slotIdx) => {
+          setDevourSourceIdx(null);
+          setSelectedJokerIdx(null);
+          setSelectedArmyIdx(slotIdx);
+        }}
+        onStartDevourUnit={(slotIdx) => {
+          setSelectedArmyIdx(null);
+          setSelectedJokerIdx(null);
+          setDevourSourceIdx(slotIdx);
+        }}
+        onSellUnit={(slotIdx) => {
+          onSellArmy(slotIdx);
+          setSelectedArmyIdx(null);
+        }}
+        onStartSwapJoker={(jIdx) => {
+          setSelectedArmyIdx(null);
+          setDevourSourceIdx(null);
+          setSelectedJokerIdx(jIdx);
+        }}
+        onSellJoker={(uid) => {
+          onSellJoker(uid);
+          setSelectedJokerIdx(null);
+        }}
+      />
     </div>
   );
 };
