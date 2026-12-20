@@ -5,6 +5,7 @@ import {
   ENEMY_ART_URLS,
   SYMBOL_ART_MAP,
   UNIT_ART_MAP,
+  UNIT_ATTACK_ART_MAP,
   getWaveEnemyArt
 } from '../../assets/artAssets';
 import { ACTIONS_LIST, ACTIONS_MAP } from '../../data/actions';
@@ -138,7 +139,7 @@ describe('workout engine', () => {
     expect(s.restEndsAt).toBe(t0 + 5000 + 120_000);
 
     const knownFiles = new Set(ALL_ART_FILES);
-    expect(ALL_ART_FILES).toHaveLength(15);
+    expect(ALL_ART_FILES).toHaveLength(24);
 
     const assertValidArtUrl = (url: string) => {
       expect(url).toMatch(/^\.\/art\//);
@@ -147,6 +148,7 @@ describe('workout engine', () => {
 
     assertValidArtUrl(ARENA_BG_URL);
     Object.values(UNIT_ART_MAP).forEach(assertValidArtUrl);
+    Object.values(UNIT_ATTACK_ART_MAP).forEach(assertValidArtUrl);
     Object.values(SYMBOL_ART_MAP).forEach(assertValidArtUrl);
     Object.values(ENEMY_ART_URLS).forEach(assertValidArtUrl);
 

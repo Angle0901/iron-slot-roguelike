@@ -1,7 +1,9 @@
 import React, { useEffect, useRef } from 'react';
 import {
   ARENA_BG_URL,
+  ENEMY_ART_URLS,
   UNIT_ART_MAP,
+  UNIT_ATTACK_ART_MAP,
   WaveEnemyArtSpec
 } from '../assets/artAssets';
 import { ArmySlotUnit, CombatStepEvent } from '../types/game';
@@ -51,6 +53,7 @@ interface ActorRuntime {
   rot: number;
   hitFlash: number;
   buffGlow: number;
+  attackPose: boolean;
 }
 
 interface Afterimage {
@@ -174,7 +177,7 @@ interface AmbientAsh {
 }
 
 function makeActorState(): ActorRuntime {
-  return { dx: 0, dy: 0, sx: 1, sy: 1, rot: 0, hitFlash: 0, buffGlow: 0 };
+  return { dx: 0, dy: 0, sx: 1, sy: 1, rot: 0, hitFlash: 0, buffGlow: 0, attackPose: false };
 }
 
 function getUnitDrawHeight(unit: ArmySlotUnit): number {
@@ -275,10 +278,12 @@ export const BattleStageCanvas: React.FC<BattleStageCanvasProps> = ({
     };
   }
 
-  // 预热图片缓存
+  // 预热图片缓存（含全部 5 张攻击爆发姿势图与 7 张敌方立绘，出招零闪烁）
   useEffect(() => {
     getCachedImage(ARENA_BG_URL);
     Object.values(UNIT_ART_MAP).forEach((u) => getCachedImage(u));
+    Object.values(UNIT_ATTACK_ART_MAP).forEach((u) => getCachedImage(u));
+    Object.values(ENEMY_ART_URLS).forEach((u) => getCachedImage(u));
     getCachedImage(enemyArt.url);
   }, [enemyArt.url]);
 
@@ -363,6 +368,7 @@ export const BattleStageCanvas: React.FC<BattleStageCanvasProps> = ({
         a.sx = 1;
         a.sy = 1;
         a.rot = 0;
+        a.attackPose = false;
       });
     };
 
@@ -642,16 +648,17 @@ export const BattleStageCanvas: React.FC<BattleStageCanvasProps> = ({
         } else if (t < 0.18) {
           const p = (t - 0.1) / 0.08;
           const e = p * p;
+          st.attackPose = true;
           st.dx = -14 + (reach + 14) * e;
           st.dy = 3 - 14 * Math.sin(p * Math.PI);
           st.sx = 1.1;
           st.sy = 0.96;
-          st.rot = 0.15 * e;
+          st.rot = 0.12 * e;
           once(anim, 'a1', p > 0.3, () =>
-            spawnAfterimage(UNIT_ART_MAP[u.unitId], slot.x + st.dx, slot.y + st.dy, h, st.sx, st.sy, '#7c1922')
+            spawnAfterimage(UNIT_ATTACK_ART_MAP[u.unitId], slot.x + st.dx, slot.y + st.dy, h, st.sx, st.sy, '#7c1922')
           );
           once(anim, 'a2', p > 0.72, () =>
-            spawnAfterimage(UNIT_ART_MAP[u.unitId], slot.x + st.dx, slot.y + st.dy, h, st.sx, st.sy, '#b22c38')
+            spawnAfterimage(UNIT_ATTACK_ART_MAP[u.unitId], slot.x + st.dx, slot.y + st.dy, h, st.sx, st.sy, '#b22c38')
           );
         } else if (t < anim.duration) {
           once(anim, 'hit', true, () => {
@@ -669,11 +676,12 @@ export const BattleStageCanvas: React.FC<BattleStageCanvasProps> = ({
           });
           const p = (t - 0.18) / (anim.duration - 0.18);
           const e = 1 - Math.pow(1 - p, 3);
+          st.attackPose = p < 0.72;
           st.dx = reach * (1 - e);
           st.dy = 0;
           st.sx = 1.06 - 0.06 * e;
           st.sy = 0.96 + 0.04 * e;
-          st.rot = 0.14 * (1 - e);
+          st.rot = 0.12 * (1 - e);
           sim.spotlight = 0.44 * (1 - e);
           sim.camZoom = 1.04 - 0.04 * e;
         } else {
@@ -682,6 +690,7 @@ export const BattleStageCanvas: React.FC<BattleStageCanvasProps> = ({
           st.sx = 1;
           st.sy = 1;
           st.rot = 0;
+          st.attackPose = false;
           sim.activeAnim = null;
         }
       } else if (anim.kind === 'unit_shield' && anim.slotIndex >= 0) {
@@ -705,10 +714,11 @@ export const BattleStageCanvas: React.FC<BattleStageCanvasProps> = ({
           sim.spotlight = 0.36 * e;
         } else if (t < 0.19) {
           const p = (t - 0.1) / 0.09;
+          st.attackPose = true;
           st.dx = -12 + (reach + 12) * (p * p);
-          st.rot = 0.12;
+          st.rot = 0.08;
           once(anim, 'sh1', p > 0.4, () =>
-            spawnAfterimage(UNIT_ART_MAP[u.unitId], slot.x + st.dx, slot.y, h, 1.04, 0.96, '#4f6f8a')
+            spawnAfterimage(UNIT_ATTACK_ART_MAP[u.unitId], slot.x + st.dx, slot.y, h, 1.04, 0.96, '#4f6f8a')
           );
         } else if (t < anim.duration) {
           once(anim, 'shHit', true, () => {
@@ -728,16 +738,18 @@ export const BattleStageCanvas: React.FC<BattleStageCanvasProps> = ({
           });
           const p = (t - 0.19) / (anim.duration - 0.19);
           const e = 1 - Math.pow(1 - p, 3);
+          st.attackPose = p < 0.72;
           st.dx = reach * (1 - e);
           st.sx = 1;
           st.sy = 1;
-          st.rot = 0.12 * (1 - e);
+          st.rot = 0.08 * (1 - e);
           sim.spotlight = 0.36 * (1 - e);
         } else {
           st.dx = 0;
           st.sx = 1;
           st.sy = 1;
           st.rot = 0;
+          st.attackPose = false;
           sim.activeAnim = null;
         }
       } else if (anim.kind === 'unit_ranger' && anim.slotIndex >= 0) {
@@ -794,12 +806,14 @@ export const BattleStageCanvas: React.FC<BattleStageCanvasProps> = ({
             });
           });
           const p = Math.min(1, (t - 0.09) / (anim.duration - 0.09));
+          st.attackPose = p < 0.78;
           st.dx = -14 * (1 - p);
-          st.rot = -0.07 * (1 - p);
+          st.rot = -0.05 * (1 - p);
           sim.spotlight = 0.32 * (1 - p);
           if (t >= anim.duration) {
             st.dx = 0;
             st.rot = 0;
+            st.attackPose = false;
             sim.activeAnim = null;
           }
         }
@@ -851,11 +865,13 @@ export const BattleStageCanvas: React.FC<BattleStageCanvasProps> = ({
             spawnBolt(BOSS_POS.x + 18, 0, BOSS_POS.x + 8, 242, 22, 8);
           });
           const p = (t - 0.14) / (anim.duration - 0.14);
+          st.attackPose = p < 0.78;
           st.dy = -9 * (1 - p);
           sim.spotlight = 0.5 * (1 - p);
           sim.camZoom = 1.03 - 0.03 * p;
         } else {
           st.dy = 0;
+          st.attackPose = false;
           sim.activeAnim = null;
         }
       } else if (anim.kind === 'unit_banner' && anim.slotIndex >= 0) {
@@ -891,10 +907,12 @@ export const BattleStageCanvas: React.FC<BattleStageCanvasProps> = ({
             });
           });
           const p = (t - 0.1) / (anim.duration - 0.1);
+          st.attackPose = p < 0.78;
           st.dy = -14 * (1 - p);
           sim.spotlight = 0.34 * (1 - p);
         } else {
           st.dy = 0;
+          st.attackPose = false;
           sim.activeAnim = null;
         }
       } else if (anim.kind === 'combo') {
@@ -907,6 +925,7 @@ export const BattleStageCanvas: React.FC<BattleStageCanvasProps> = ({
           sim.camFocusX = 468;
           sim.actors.forEach((a) => {
             a.dx = 14 * e;
+            a.attackPose = t >= 0.06;
           });
         }
         once(anim, 'c1', t >= 0.08, () => {
@@ -949,11 +968,13 @@ export const BattleStageCanvas: React.FC<BattleStageCanvasProps> = ({
           sim.camZoom = 1.08 - 0.08 * p;
           sim.actors.forEach((a) => {
             a.dx = 14 * (1 - p);
+            a.attackPose = p < 0.72;
           });
         }
         if (t >= anim.duration) {
           sim.actors.forEach((a) => {
             a.dx = 0;
+            a.attackPose = false;
           });
           sim.activeAnim = null;
         }
@@ -1399,7 +1420,8 @@ export const BattleStageCanvas: React.FC<BattleStageCanvasProps> = ({
         const slot = ALLY_SLOTS[idx];
         const st = sim.actors[idx];
         const bob = Math.sin(sim.time * 2.4 + slot.phase) * 1.8;
-        drawUnit(UNIT_ART_MAP[u.unitId], slot.x + st.dx, slot.y + st.dy + bob, getUnitDrawHeight(u), {
+        const unitUrl = st.attackPose ? UNIT_ATTACK_ART_MAP[u.unitId] : UNIT_ART_MAP[u.unitId];
+        drawUnit(unitUrl, slot.x + st.dx, slot.y + st.dy + bob, getUnitDrawHeight(u), {
           sx: st.sx,
           sy: st.sy,
           rot: st.rot,
@@ -1426,7 +1448,8 @@ export const BattleStageCanvas: React.FC<BattleStageCanvasProps> = ({
         const slot = ALLY_SLOTS[idx];
         const st = sim.actors[idx];
         const bob = Math.sin(sim.time * 2.4 + slot.phase) * 1.8;
-        drawUnit(UNIT_ART_MAP[u.unitId], slot.x + st.dx, slot.y + st.dy + bob, getUnitDrawHeight(u), {
+        const unitUrl = st.attackPose ? UNIT_ATTACK_ART_MAP[u.unitId] : UNIT_ART_MAP[u.unitId];
+        drawUnit(unitUrl, slot.x + st.dx, slot.y + st.dy + bob, getUnitDrawHeight(u), {
           sx: st.sx,
           sy: st.sy,
           rot: st.rot,
