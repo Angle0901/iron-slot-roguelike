@@ -295,3 +295,84 @@ export function inspectJokerCard(
     story: JOKER_LORE[inst.jokerId] ?? '这件遗留在铁馆角落的旧器物，沉默地见证过无数次力竭与重塑。'
   };
 }
+
+export interface ShopJokerHint {
+  archetypeLabel: string;
+  isSynergyFit: boolean;
+  fitReason: string | null;
+  livePreview: string;
+}
+
+/** 供商店卡面 1 秒判断：流派标签 + 阵容契合提示 + 实时预估效果 */
+export function getShopJokerHint(
+  state: GameState,
+  jokerId: string
+): ShopJokerHint {
+  const def = JOKERS_MAP[jokerId];
+  if (!def) {
+    return {
+      archetypeLabel: '通用',
+      isSynergyFit: false,
+      fitReason: null,
+      livePreview: ''
+    };
+  }
+
+  const simState: GameState = {
+    ...state,
+    jokers: [
+      ...state.jokers,
+      { uid: `shop-sim-${jokerId}`, jokerId, stacks: 0 }
+    ]
+  };
+  const info = inspectJokerCard(simState, simState.jokers.length - 1, null);
+
+  const unitIds = new Set(
+    state.army.filter((u): u is ArmySlotUnit => u !== null).map((u) => u.unitId)
+  );
+  let isSynergyFit = false;
+  let fitReason: string | null = null;
+
+  if (def.archetype === 'shield' && unitIds.has('shield')) {
+    isSynergyFit = true;
+    fitReason = '✦ 契合重盾阵';
+  } else if (
+    def.archetype === 'swarm' &&
+    (unitIds.has('ranger') || unitIds.has('banner'))
+  ) {
+    isSynergyFit = true;
+    fitReason = '✦ 契合人海/旗手';
+  } else if (
+    def.archetype === 'arcane' &&
+    (unitIds.has('mage') || def.id === 'J24')
+  ) {
+    isSynergyFit = true;
+    fitReason = def.id === 'J24' ? '✦ 蓝图核心' : '✦ 契合奥术炮';
+  } else if (
+    def.archetype === 'devour' &&
+    (unitIds.has('devourer') ||
+      state.army.some((u) => u && (u.devourCount > 0 || u.level >= 3)))
+  ) {
+    isSynergyFit = true;
+    fitReason = '✦ 契合吞噬养核';
+  } else if (info?.contributed && info.isHighlight) {
+    isSynergyFit = true;
+    fitReason = '✦ 买即爆发';
+  } else if (info?.contributed) {
+    isSynergyFit = true;
+    fitReason = '✦ 买即生效';
+  }
+
+  const livePreview = info
+    ? info.liveDeltaSummary
+      ? `当前买下：${info.liveDeltaSummary}`
+      : info.liveDetail
+    : '';
+
+  return {
+    archetypeLabel: ARCHETYPE_LABELS[def.archetype] ?? def.archetype,
+    isSynergyFit,
+    fitReason,
+    livePreview
+  };
+}

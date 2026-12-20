@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { getWaveEnemyArt } from '../../assets/artAssets';
 import { JOKERS_LIST, JOKERS_MAP } from '../../data/jokers';
-import { JOKER_LORE, PROMOTION_LORE, UNIT_LORE } from '../../data/lore';
+import { JOKER_LORE, PROMOTION_LORE, RELIC_LORE, UNIT_LORE, WAVE_LORE } from '../../data/lore';
+import { RELICS_LIST } from '../../data/relics';
 import { PROMOTIONS_LIST, UNITS_LIST } from '../../data/units';
 import { createArmyUnit, feedUnitWithFodder, promoteArmyUnit } from '../army';
 import {
@@ -10,7 +11,7 @@ import {
   pickStarterSquad
 } from '../campaign';
 import { createCombatSession, resolveCombatRound } from '../combat';
-import { inspectArmyUnit, inspectJokerCard } from '../inspect';
+import { getShopJokerHint, inspectArmyUnit, inspectJokerCard } from '../inspect';
 import { JOKER_EFFECTS } from '../jokerEffects';
 import { getJokerCost } from '../shop';
 import { createDefaultMetaProgress, unlockAscensionOnVictory } from '../storage';
@@ -354,6 +355,21 @@ describe('combat and scaling engine', () => {
       expect(jInfo).not.toBeNull();
       expect(jInfo!.liveDetail.length).toBeGreaterThan(0);
       expect(jInfo!.story.length).toBeGreaterThan(10);
+
+      const hint = getShopJokerHint(s, j.id);
+      expect(hint.archetypeLabel.length).toBeGreaterThan(0);
+      expect(hint.livePreview.length).toBeGreaterThan(0);
+    }
+
+    for (const r of RELICS_LIST) {
+      expect(RELIC_LORE[r.id]?.length).toBeGreaterThan(10);
+    }
+    for (const act of [1, 2, 3] as const) {
+      for (let w = 0; w < 5; w++) {
+        const wl = WAVE_LORE[`${act}-${w}`];
+        expect(wl?.epitaph.length).toBeGreaterThan(2);
+        expect(wl?.story.length).toBeGreaterThan(10);
+      }
     }
   });
 });

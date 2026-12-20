@@ -5,6 +5,7 @@ import { StarterSquadDef } from '../data/units';
 import { previewWorkoutSet } from '../engine/workout';
 import { GameState, TrainingPart } from '../types/game';
 import { SetupActBanner } from './SetupActBanner';
+import { WorkoutHistoryModal } from './WorkoutHistoryModal';
 
 interface WorkoutTabProps {
   state: GameState;
@@ -47,6 +48,7 @@ export const WorkoutTab: React.FC<WorkoutTabProps> = ({
   const [includeArms, setIncludeArms] = useState(true);
   const [showSubDrawer, setShowSubDrawer] = useState(false);
   const [showHistory, setShowHistory] = useState(false);
+  const [showLogbookModal, setShowLogbookModal] = useState(false);
   const [editingWeight, setEditingWeight] = useState(false);
   const [weightInput, setWeightInput] = useState('');
   const [nowMs, setNowMs] = useState(() => Date.now());
@@ -405,26 +407,49 @@ export const WorkoutTab: React.FC<WorkoutTabProps> = ({
         </div>
       </div>
 
-      {/* 今日已录组折叠列表 */}
+      {/* 今日已录组折叠列表 + 训练记录本入口 */}
       <div className="box" style={{ padding: '7px 10px' }}>
-        <button
+        <div
           style={{
-            width: '100%',
-            background: 'none',
-            border: 'none',
-            color: '#d1d5db',
             display: 'flex',
             justifyContent: 'space-between',
-            fontSize: 13,
-            fontWeight: 700,
-            cursor: 'pointer',
-            padding: 0
+            alignItems: 'center',
+            gap: 8
           }}
-          onClick={() => setShowHistory((v) => !v)}
         >
-          <span>今日已录 {state.todaySets.length} 组</span>
-          <span>{showHistory ? '收起 ▲' : '展开 ▼'}</span>
-        </button>
+          <button
+            style={{
+              flex: 1,
+              background: 'none',
+              border: 'none',
+              color: 'var(--bone)',
+              display: 'flex',
+              justifyContent: 'space-between',
+              fontSize: 13,
+              fontWeight: 700,
+              cursor: 'pointer',
+              padding: 0
+            }}
+            onClick={() => setShowHistory((v) => !v)}
+          >
+            <span>今日已录 {state.todaySets.length} 组</span>
+            <span>{showHistory ? '收起 ▲' : '展开 ▼'}</span>
+          </button>
+          <button
+            type="button"
+            className="icon-btn"
+            style={{
+              fontSize: 11,
+              padding: '3px 7px',
+              color: 'var(--bronze)',
+              borderColor: 'var(--bronze)',
+              flexShrink: 0
+            }}
+            onClick={() => setShowLogbookModal(true)}
+          >
+            📓 训练记录本
+          </button>
+        </div>
         {showHistory && (
           <div
             style={{
@@ -526,6 +551,18 @@ export const WorkoutTab: React.FC<WorkoutTabProps> = ({
             </div>
           </div>
         </div>
+      )}
+      {showLogbookModal && (
+        <WorkoutHistoryModal
+          state={state}
+          onClose={() => setShowLogbookModal(false)}
+          onPickAction={(actionId, dayGroup) => {
+            if (dayGroup === 'arm') {
+              setIncludeArms(true);
+            }
+            onSelectAction(actionId);
+          }}
+        />
       )}
     </div>
   );

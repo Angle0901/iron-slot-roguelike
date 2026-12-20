@@ -4,7 +4,19 @@
   "description": "真实健身 × 3×3 老虎机 × 小丑牌倍率 × 三幕肉鸽",
   "start_url": "./",
   "display": "standalone",
-  "background_color": "#111318",
-  "theme_color": "#111318",
-  "orientation": "portrait"
+  "background_color": "#08090c",
+  "theme_color": "#08090c",
+  "orientation": "portrait",
+  "icons": [
+    {
+      "src": "./icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "./icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
 }

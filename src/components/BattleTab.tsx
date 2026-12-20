@@ -13,12 +13,17 @@ import {
 } from '../data/units';
 import { getWaveDef } from '../data/waves';
 import {
+  playArrowSfx,
   playChipPop,
   playCoinJingle,
   playHeavyImpact,
   playMultBurst,
   playReelStop,
-  playReelTick
+  playReelTick,
+  playShieldBlockSfx,
+  playSlashSfx,
+  playThunderSfx,
+  playWarcrySfx
 } from '../engine/audio';
 import { createCombatSession, resolveCombatRound } from '../engine/combat';
 import { getMaxJokerSlots } from '../engine/shop';
@@ -130,6 +135,9 @@ export const BattleTab: React.FC<BattleTabProps> = ({
   const [devourSourceIdx, setDevourSourceIdx] = useState<number | null>(null);
   const [selectedJokerIdx, setSelectedJokerIdx] = useState<number | null>(null);
   const [inspectTarget, setInspectTarget] = useState<InspectTarget | null>(null);
+  const [pendingVictoryState, setPendingVictoryState] = useState<GameState | null>(null);
+  const [confirmSellKey, setConfirmSellKey] = useState<string | null>(null);
+  const confirmSellTimerRef = useRef<number | null>(null);
 
   const [colSpinning, setColSpinning] = useState<[boolean, boolean, boolean]>([
     false,
@@ -165,9 +173,35 @@ export const BattleTab: React.FC<BattleTabProps> = ({
       if (longPressTimerRef.current !== null) {
         window.clearTimeout(longPressTimerRef.current);
       }
+      if (confirmSellTimerRef.current !== null) {
+        window.clearTimeout(confirmSellTimerRef.current);
+      }
       spinTimersRef.current.forEach((id) => window.clearTimeout(id));
     };
   }, []);
+
+  const requestSellWithConfirm = (
+    key: string,
+    needsConfirm: boolean,
+    doSell: () => void
+  ) => {
+    if (!needsConfirm || confirmSellKey === key) {
+      setConfirmSellKey(null);
+      if (confirmSellTimerRef.current !== null) {
+        window.clearTimeout(confirmSellTimerRef.current);
+        confirmSellTimerRef.current = null;
+      }
+      doSell();
+      return;
+    }
+    setConfirmSellKey(key);
+    if (confirmSellTimerRef.current !== null) {
+      window.clearTimeout(confirmSellTimerRef.current);
+    }
+    confirmSellTimerRef.current = window.setTimeout(() => {
+      setConfirmSellKey(null);
+    }, 2200);
+  };
 
   const clearLongPress = () => {
     if (longPressTimerRef.current !== null) {
@@ -294,10 +328,14 @@ export const BattleTab: React.FC<BattleTabProps> = ({
         playHeavyImpact(state.soundEnabled);
         window.setTimeout(() => playCoinJingle(state.soundEnabled), 180);
         onTriggerShake(true);
+        // 暂存胜利态，等用户点“收下战利品”再推进波次/弹出宝箱，避免抢跑盖掉结算
+        setPendingVictoryState(nextState);
       } else if (nextSession.status === 'DEFEAT') {
         onTriggerShake(true);
+        onCommitCombatResult(nextState, false);
+      } else {
+        onCommitCombatResult(nextState, false);
       }
-      onCommitCombatResult(nextState, nextSession.status === 'VICTORY');
       return;
     }
 
@@ -315,8 +353,10 @@ export const BattleTab: React.FC<BattleTabProps> = ({
         setAnimStepCursor(-1);
         if (nextSession.status === 'VICTORY') {
           playCoinJingle(state.soundEnabled);
+          setPendingVictoryState(nextState);
+        } else {
+          onCommitCombatResult(nextState, false);
         }
-        onCommitCombatResult(nextState, nextSession.status === 'VICTORY');
         return;
       }
 
@@ -332,8 +372,23 @@ export const BattleTab: React.FC<BattleTabProps> = ({
         setLastSlamDamage(st.damageEnemy);
         playHeavyImpact(state.soundEnabled);
         onTriggerShake(true);
-      } else if (st.damageSelf > 0) {
+      } else if (
+        st.sourceType === 'enemy' &&
+        st.label.includes('反击') &&
+        st.damageSelf === 0 &&
+        st.deltaShield < 0
+      ) {
+        playShieldBlockSfx(state.soundEnabled);
         onTriggerShake(false);
+      } else if (st.damageSelf > 0) {
+        playSlashSfx(state.soundEnabled);
+        onTriggerShake(false);
+      } else if (st.sourceType === 'unit' && typeof st.slotIndex === 'number') {
+        const u = state.army[st.slotIndex];
+        if (u?.unitId === 'ranger') playArrowSfx(state.soundEnabled);
+        else if (u?.unitId === 'mage') playThunderSfx(state.soundEnabled);
+        else if (u?.unitId === 'banner') playWarcrySfx(state.soundEnabled);
+        else playSlashSfx(state.soundEnabled);
       } else if (st.impactLevel === 'mult') {
         playMultBurst(state.soundEnabled, idx);
         onTriggerShake(false);
@@ -479,6 +534,16 @@ export const BattleTab: React.FC<BattleTabProps> = ({
         freeRerolls={state.freeRerolls}
         onOpenShop={onOpenShop}
         onStartCombat={handleStartCombat}
+        onInspectEnemy={() =>
+          setInspectTarget({
+            type: 'enemy',
+            act: state.act,
+            waveIndex: state.waveIndex,
+            wave,
+            enemyHp: displayEnemyHp,
+            enemyMaxHp: displayEnemyMaxHp
+          })
+        }
       />
 
       {/* 2. 中部核心区：非战斗态=暗黑霓虹老虎机；战斗态=筹码×倍率连跳冲锋 */}
@@ -580,10 +645,23 @@ export const BattleTab: React.FC<BattleTabProps> = ({
                 combat.status === 'VICTORY' ? 'btn-green' : 'btn-blue'
               }`}
               style={{ width: '100%' }}
-              onClick={() => setCombat(null)}
+              onClick={() => {
+                if (combat.status === 'VICTORY' && pendingVictoryState) {
+                  const committed = pendingVictoryState;
+                  setPendingVictoryState(null);
+                  setCombat(null);
+                  onCommitCombatResult(committed, true);
+                } else {
+                  setCombat(null);
+                }
+              }}
             >
               {combat.status === 'VICTORY'
-                ? '✅ 收下战利品，进入下一波'
+                ? isBossWave
+                  ? state.act >= 3
+                    ? '🏆 领取三幕通关战绩'
+                    : '🧰 收下战利品，开启 Boss 宝箱'
+                  : '✅ 收下战利品，进入下一波'
                 : '🔄 回到备战区摇兵调阵再战'}
             </button>
           )}
@@ -862,20 +940,33 @@ export const BattleTab: React.FC<BattleTabProps> = ({
                     🍖喂队友
                   </button>
                 )}
-                <button
-                  className="icon-btn"
-                  style={{
-                    fontSize: 11,
-                    padding: '1px 6px',
-                    color: 'var(--bronze)'
-                  }}
-                  onClick={() => {
-                    onSellArmy(selectedArmyIdx);
-                    setSelectedArmyIdx(null);
-                  }}
-                >
-                  卖+{ECONOMY_CONFIG.unitSellGold}
-                </button>
+                {(() => {
+                  const selU = state.army[selectedArmyIdx]!;
+                  const isHigh =
+                    selU.level >= 3 ||
+                    selU.promotionId !== null ||
+                    selU.devourCount >= 2;
+                  const sKey = `top-unit-${selU.uid}`;
+                  const confirming = confirmSellKey === sKey;
+                  return (
+                    <button
+                      className={`icon-btn ${confirming ? 'btn-confirm-sell' : ''}`}
+                      style={{
+                        fontSize: 11,
+                        padding: '1px 6px',
+                        color: confirming ? 'var(--bone)' : 'var(--bronze)'
+                      }}
+                      onClick={() =>
+                        requestSellWithConfirm(sKey, isHigh, () => {
+                          onSellArmy(selectedArmyIdx);
+                          setSelectedArmyIdx(null);
+                        })
+                      }
+                    >
+                      {confirming ? '确认卖?' : `卖+${ECONOMY_CONFIG.unitSellGold}`}
+                    </button>
+                  );
+                })()}
               </span>
             </>
           ) : (
@@ -907,6 +998,7 @@ export const BattleTab: React.FC<BattleTabProps> = ({
                   isMultPop ? 'popping-mult' : isPop ? 'popping' : ''
                 }`}
                 onClick={() => handleArmySlotClick(idx)}
+                onContextMenu={(e) => e.preventDefault()}
                 onPointerDown={() => {
                   if (!combat && u) startLongPress({ type: 'unit', slotIndex: idx });
                 }}
@@ -1040,24 +1132,33 @@ export const BattleTab: React.FC<BattleTabProps> = ({
                 >
                   📖档案
                 </button>
-                <button
-                  className="icon-btn"
-                  style={{
-                    fontSize: 11,
-                    padding: '1px 6px',
-                    color: 'var(--bronze)'
-                  }}
-                  onClick={() => {
-                    onSellJoker(state.jokers[selectedJokerIdx].uid);
-                    setSelectedJokerIdx(null);
-                  }}
-                >
-                  卖+
-                  {Math.floor(
-                    (JOKERS_MAP[state.jokers[selectedJokerIdx].jokerId]?.cost ??
-                      20) * 0.5
-                  )}
-                </button>
+                {(() => {
+                  const selJ = state.jokers[selectedJokerIdx]!;
+                  const jDef = JOKERS_MAP[selJ.jokerId];
+                  const isHigh =
+                    jDef?.rarity === 'epic' || selJ.stacks >= 3;
+                  const sKey = `top-joker-${selJ.uid}`;
+                  const confirming = confirmSellKey === sKey;
+                  const sellVal = Math.floor((jDef?.cost ?? 20) * 0.5);
+                  return (
+                    <button
+                      className={`icon-btn ${confirming ? 'btn-confirm-sell' : ''}`}
+                      style={{
+                        fontSize: 11,
+                        padding: '1px 6px',
+                        color: confirming ? 'var(--bone)' : 'var(--bronze)'
+                      }}
+                      onClick={() =>
+                        requestSellWithConfirm(sKey, isHigh, () => {
+                          onSellJoker(selJ.uid);
+                          setSelectedJokerIdx(null);
+                        })
+                      }
+                    >
+                      {confirming ? '确认卖?' : `卖+${sellVal}`}
+                    </button>
+                  );
+                })()}
               </span>
             </>
           ) : (
@@ -1086,6 +1187,7 @@ export const BattleTab: React.FC<BattleTabProps> = ({
                   isMultPop ? 'popping-mult' : isPop ? 'popping' : ''
                 } ${isLocked ? 'locked' : ''}`}
                 onClick={() => inst && handleJokerSlotClick(idx)}
+                onContextMenu={(e) => e.preventDefault()}
                 onPointerDown={() => {
                   if (!combat && inst) startLongPress({ type: 'joker', jokerIndex: idx });
                 }}
@@ -1160,10 +1262,14 @@ export const BattleTab: React.FC<BattleTabProps> = ({
             {state.relics.map((rId) => {
               const r = RELICS_MAP[rId];
               return (
-                <span key={rId} title={r.desc} style={{ color: 'var(--bronze)' }}>
-                  {r.icon}
-                  {r.name}
-                </span>
+                <button
+                  key={rId}
+                  type="button"
+                  className="relic-chip-btn"
+                  onClick={() => setInspectTarget({ type: 'relic', relicId: rId })}
+                >
+                  {r.icon} {r.name}
+                </button>
               );
             })}
           </div>

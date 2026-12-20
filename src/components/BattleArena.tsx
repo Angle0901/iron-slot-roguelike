@@ -23,6 +23,7 @@ interface BattleArenaProps {
   freeRerolls: number;
   onOpenShop: () => void;
   onStartCombat: () => void;
+  onInspectEnemy?: () => void;
 }
 
 export const BattleArena: React.FC<BattleArenaProps> = ({
@@ -39,7 +40,8 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
   activeStep,
   freeRerolls,
   onOpenShop,
-  onStartCombat
+  onStartCombat,
+  onInspectEnemy
 }) => {
   const enemyArt = getWaveEnemyArt(act, waveIndex);
   const enemyPct = Math.max(
@@ -55,7 +57,12 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
   return (
     <div className="arena-wrap">
       {/* 60fps Canvas 2D 墨水战斗舞台（聚光 / 顿帧 / 残影 / 刀光 / 骨雷） */}
-      <div className={`ink-stage ${isBigBoom ? 'stage-flash' : ''}`}>
+      <div
+        className={`ink-stage ${isBigBoom ? 'stage-flash' : ''}`}
+        onClick={onInspectEnemy}
+        style={{ cursor: onInspectEnemy ? 'pointer' : undefined }}
+        title={onInspectEnemy ? '点击查看敌情与机制档案' : undefined}
+      >
         <BattleStageCanvas
           act={act}
           waveIndex={waveIndex}
@@ -119,13 +126,20 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
       {/* 紧凑舞台底栏（商店与开战入口） */}
       {!combat && (
         <div className="arena-footer">
-          <span className="arena-status-note tabular">
-            {wave.isBoss
-              ? '终幕决战 · 全力压上'
-              : wave.isElite
-                ? '精英守卫 · 谨慎布阵'
-                : `第 ${act} 幕 · 第 ${waveIndex + 1}/5 波`}
-          </span>
+          <button
+            type="button"
+            className="arena-status-btn tabular"
+            onClick={onInspectEnemy}
+          >
+            <span>
+              {wave.isBoss
+                ? '终幕决战'
+                : wave.isElite
+                  ? '精英守卫'
+                  : `第 ${act} 幕·${waveIndex + 1}/5`}
+            </span>
+            <span style={{ color: 'var(--bone)', fontWeight: 800 }}>📖敌情</span>
+          </button>
           <div style={{ display: 'flex', gap: 6 }}>
             <button
               className="btn"

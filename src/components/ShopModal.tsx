@@ -1,6 +1,7 @@
 import React from 'react';
 import { JOKERS_MAP, JOKER_RARITY_LABELS } from '../data/jokers';
 import { ECONOMY_CONFIG } from '../data/reels';
+import { getShopJokerHint } from '../engine/inspect';
 import { getJokerCost, getMaxJokerSlots } from '../engine/shop';
 import { GameState } from '../types/game';
 
@@ -43,14 +44,24 @@ export const ShopModal: React.FC<ShopModalProps> = ({
           <span style={{ fontWeight: 800, fontSize: 16 }}>
             🛒 铁馆商店（小丑槽 {state.jokers.length}/{maxSlots}）
           </span>
-          <span className="tabular" style={{ color: 'var(--bronze)', fontWeight: 800 }}>
-            💰 {state.gold}
+          <span style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+            <span className="tabular" style={{ color: 'var(--bronze)', fontWeight: 800 }}>
+              💰 {state.gold}
+            </span>
+            <button
+              type="button"
+              className="detail-close-x"
+              onClick={onClose}
+              aria-label="关闭商店"
+            >
+              ✕
+            </button>
           </span>
         </div>
 
         <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
           {state.shopOffers.length === 0 ? (
-            <div className="box" style={{ fontSize: 13, color: '#9ca3af' }}>
+            <div className="box" style={{ fontSize: 13, color: 'var(--ash)' }}>
               货架已买空，点击下方刷新换一批。
             </div>
           ) : (
@@ -59,6 +70,7 @@ export const ShopModal: React.FC<ShopModalProps> = ({
               if (!def) return null;
               const price = getJokerCost(def, state.ascension);
               const canBuy = !full && state.gold >= price;
+              const hint = getShopJokerHint(state, jId);
               return (
                 <div
                   key={`${jId}-${idx}`}
@@ -68,29 +80,62 @@ export const ShopModal: React.FC<ShopModalProps> = ({
                     justifyContent: 'space-between',
                     alignItems: 'center',
                     gap: 8,
-                    borderColor: RARITY_COLOR[def.rarity]
+                    borderColor: hint.isSynergyFit
+                      ? 'var(--bronze)'
+                      : RARITY_COLOR[def.rarity]
                   }}
                 >
-                  <div style={{ flex: 1 }}>
-                    <div style={{ fontWeight: 800, fontSize: 14 }}>
-                      {def.icon} {def.name}{' '}
+                  <div style={{ flex: 1, minWidth: 0 }}>
+                    <div
+                      style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        flexWrap: 'wrap',
+                        gap: 4,
+                        fontWeight: 800,
+                        fontSize: 14
+                      }}
+                    >
+                      <span>
+                        {def.icon} {def.name}
+                      </span>
                       <span
                         style={{
-                          fontSize: 11,
-                          color: RARITY_COLOR[def.rarity]
+                          fontSize: 10,
+                          color: RARITY_COLOR[def.rarity],
+                          fontWeight: 700
                         }}
                       >
                         [{JOKER_RARITY_LABELS[def.rarity]}]
                       </span>
+                      <span className="detail-pill" style={{ padding: '1px 5px' }}>
+                        {hint.archetypeLabel}
+                      </span>
+                      {hint.isSynergyFit && hint.fitReason && (
+                        <span className="shop-fit-badge">{hint.fitReason}</span>
+                      )}
                     </div>
-                    <div style={{ fontSize: 12, color: '#cbd5e1', marginTop: 2 }}>
+                    <div style={{ fontSize: 12, color: 'var(--bone)', opacity: 0.9, marginTop: 3 }}>
                       {def.desc}
                     </div>
+                    {hint.livePreview && (
+                      <div
+                        className="tabular"
+                        style={{
+                          fontSize: 10.5,
+                          color: hint.isSynergyFit ? 'var(--bronze)' : 'var(--ash)',
+                          marginTop: 2
+                        }}
+                      >
+                        {hint.livePreview}
+                      </div>
+                    )}
                   </div>
                   <button
                     className="btn btn-primary tabular"
                     disabled={!canBuy}
                     onClick={() => onBuyOffer(idx)}
+                    style={{ flexShrink: 0 }}
                   >
                     {full ? '槽满' : `${price}💰`}
                   </button>
