@@ -154,15 +154,37 @@ export const BattleTab: React.FC<BattleTabProps> = ({
   const animTimerRef = useRef<number | null>(null);
   const spinTimersRef = useRef<number[]>([]);
   const touchStartYRef = useRef<Record<number, number>>({});
+  const longPressTimerRef = useRef<number | null>(null);
+  const longPressFiredRef = useRef<boolean>(false);
 
   useEffect(() => {
     return () => {
       if (animTimerRef.current !== null) {
         window.clearTimeout(animTimerRef.current);
       }
+      if (longPressTimerRef.current !== null) {
+        window.clearTimeout(longPressTimerRef.current);
+      }
       spinTimersRef.current.forEach((id) => window.clearTimeout(id));
     };
   }, []);
+
+  const clearLongPress = () => {
+    if (longPressTimerRef.current !== null) {
+      window.clearTimeout(longPressTimerRef.current);
+      longPressTimerRef.current = null;
+    }
+  };
+
+  const startLongPress = (target: InspectTarget) => {
+    clearLongPress();
+    longPressFiredRef.current = false;
+    longPressTimerRef.current = window.setTimeout(() => {
+      longPressFiredRef.current = true;
+      longPressTimerRef.current = null;
+      setInspectTarget(target);
+    }, 420);
+  };
 
   if (!state.todayPart || (state.act === 1 && !state.starterPicked)) {
     return (
@@ -337,6 +359,10 @@ export const BattleTab: React.FC<BattleTabProps> = ({
   };
 
   const handleArmySlotClick = (slotIdx: number) => {
+    if (longPressFiredRef.current) {
+      longPressFiredRef.current = false;
+      return;
+    }
     const targetUnit = state.army[slotIdx];
 
     if (!combat && currentPending) {
@@ -361,33 +387,52 @@ export const BattleTab: React.FC<BattleTabProps> = ({
       return;
     }
 
-    if (!combat && selectedArmyIdx !== null) {
-      if (selectedArmyIdx === slotIdx) {
-        setSelectedArmyIdx(null);
-        return;
+    // 战斗中不可换位：单击直接看档案
+    if (combat) {
+      if (targetUnit) {
+        setInspectTarget({ type: 'unit', slotIndex: slotIdx });
       }
-      onSwapArmy(selectedArmyIdx, slotIdx);
+      return;
+    }
+
+    // 备战态恢复 2 步极速换位：轻点选中，再点另一格立刻换位/移动到空席
+    if (selectedArmyIdx === null) {
+      if (targetUnit) {
+        setSelectedArmyIdx(slotIdx);
+      }
+      return;
+    }
+
+    if (selectedArmyIdx === slotIdx) {
       setSelectedArmyIdx(null);
       return;
     }
 
-    // 正常浏览态：战斗中与备战态均可点击查看英雄实时属性与故事档案
-    if (targetUnit) {
-      setInspectTarget({ type: 'unit', slotIndex: slotIdx });
-    }
+    onSwapArmy(selectedArmyIdx, slotIdx);
+    setSelectedArmyIdx(null);
   };
 
   const handleJokerSlotClick = (idx: number) => {
-    if (!combat && selectedJokerIdx !== null) {
-      if (selectedJokerIdx === idx) {
-        setSelectedJokerIdx(null);
-        return;
-      }
-      onSwapJokers(selectedJokerIdx, idx);
+    if (longPressFiredRef.current) {
+      longPressFiredRef.current = false;
+      return;
+    }
+    // 战斗中不可换位：单击直接看档案
+    if (combat) {
+      setInspectTarget({ type: 'joker', jokerIndex: idx });
+      return;
+    }
+    // 备战态恢复 2 步极速换位：轻点选中，再点另一张牌立刻换位
+    if (selectedJokerIdx === null) {
+      setSelectedJokerIdx(idx);
+      return;
+    }
+    if (selectedJokerIdx === idx) {
       setSelectedJokerIdx(null);
       return;
     }
-    setInspectTarget({ type: 'joker', jokerIndex: idx });
+    onSwapJokers(selectedJokerIdx, idx);
+    setSelectedJokerIdx(null);
   };
 
   const displayEnemyHp = combat ? animEnemyHp : wave.hp;
@@ -786,18 +831,55 @@ export const BattleTab: React.FC<BattleTabProps> = ({
           ) : selectedArmyIdx !== null && state.army[selectedArmyIdx] && !combat ? (
             <>
               <span style={{ fontWeight: 800, color: 'var(--iron-blue-hi)' }}>
-                ⇄ 已选定第 {selectedArmyIdx + 1} 席，点另一席位换位
+                ⇄ 点另一格换位
               </span>
-              <button
-                className="icon-btn"
-                style={{ fontSize: 11, padding: '1px 6px' }}
-                onClick={() => setSelectedArmyIdx(null)}
-              >
-                取消
-              </button>
+              <span style={{ display: 'flex', gap: 4 }}>
+                <button
+                  className="icon-btn"
+                  style={{
+                    fontSize: 11,
+                    padding: '1px 6px',
+                    color: 'var(--bone)',
+                    borderColor: 'var(--iron-blue)'
+                  }}
+                  onClick={() =>
+                    setInspectTarget({ type: 'unit', slotIndex: selectedArmyIdx })
+                  }
+                >
+                  📖档案
+                </button>
+                {canDevourArmy && (
+                  <button
+                    className="icon-btn"
+                    style={{
+                      fontSize: 11,
+                      padding: '1px 6px',
+                      color: 'var(--crimson-hi)',
+                      borderColor: 'var(--crimson)'
+                    }}
+                    onClick={() => setDevourSourceIdx(selectedArmyIdx)}
+                  >
+                    🍖喂队友
+                  </button>
+                )}
+                <button
+                  className="icon-btn"
+                  style={{
+                    fontSize: 11,
+                    padding: '1px 6px',
+                    color: 'var(--bronze)'
+                  }}
+                  onClick={() => {
+                    onSellArmy(selectedArmyIdx);
+                    setSelectedArmyIdx(null);
+                  }}
+                >
+                  卖+{ECONOMY_CONFIG.unitSellGold}
+                </button>
+              </span>
             </>
           ) : (
-            <span>军团出战席（点兵看档案 · 🚩加持右侧）</span>
+            <span>军团出战席（轻点换位 · 长按/点📖看档案）</span>
           )}
         </div>
 
@@ -825,6 +907,12 @@ export const BattleTab: React.FC<BattleTabProps> = ({
                   isMultPop ? 'popping-mult' : isPop ? 'popping' : ''
                 }`}
                 onClick={() => handleArmySlotClick(idx)}
+                onPointerDown={() => {
+                  if (!combat && u) startLongPress({ type: 'unit', slotIndex: idx });
+                }}
+                onPointerUp={clearLongPress}
+                onPointerCancel={clearLongPress}
+                onPointerLeave={clearLongPress}
               >
                 {isPop && activeStep && (
                   <span className="pop-badge">
@@ -895,24 +983,29 @@ export const BattleTab: React.FC<BattleTabProps> = ({
         {selectedArmyIdx !== null &&
           state.army[selectedArmyIdx] &&
           devourSourceIdx === null && (
-            <div style={{ fontSize: 11, color: 'var(--iron-blue-hi)', marginTop: 4 }}>
-              {UNITS_MAP[state.army[selectedArmyIdx]!.unitId].icon}{' '}
-              {state.army[selectedArmyIdx]!.promotionId
-                ? `${
-                    PROMOTIONS_MAP[state.army[selectedArmyIdx]!.promotionId!]
-                      .name
-                  }：${
-                    PROMOTIONS_MAP[state.army[selectedArmyIdx]!.promotionId!]
-                      .desc
-                  }`
-                : `${UNITS_MAP[state.army[selectedArmyIdx]!.unitId].name}：${
-                    UNITS_MAP[state.army[selectedArmyIdx]!.unitId].shortDesc
-                  }`}
-              {state.army[selectedArmyIdx]!.imprints.length > 0 &&
-                ` ｜ 印记: ${state.army[selectedArmyIdx]!.imprints
-                  .map((id) => IMPRINTS_MAP[id].name)
-                  .join('·')}`}
-            </div>
+            <button
+              type="button"
+              className="inspect-bar-btn"
+              onClick={() =>
+                setInspectTarget({ type: 'unit', slotIndex: selectedArmyIdx })
+              }
+            >
+              <span>
+                {UNITS_MAP[state.army[selectedArmyIdx]!.unitId].icon}{' '}
+                {state.army[selectedArmyIdx]!.promotionId
+                  ? `${
+                      PROMOTIONS_MAP[state.army[selectedArmyIdx]!.promotionId!]
+                        .name
+                    }：${
+                      PROMOTIONS_MAP[state.army[selectedArmyIdx]!.promotionId!]
+                        .desc
+                    }`
+                  : `${UNITS_MAP[state.army[selectedArmyIdx]!.unitId].name}：${
+                      UNITS_MAP[state.army[selectedArmyIdx]!.unitId].shortDesc
+                    }`}
+              </span>
+              <span className="inspect-bar-cta">📖 详情与故事 ▸</span>
+            </button>
           )}
       </div>
 
@@ -930,19 +1023,46 @@ export const BattleTab: React.FC<BattleTabProps> = ({
           {selectedJokerIdx !== null && state.jokers[selectedJokerIdx] && !combat ? (
             <>
               <span style={{ fontWeight: 800, color: 'var(--bronze)' }}>
-                ⇄ 已选定第 {selectedJokerIdx + 1} 槽，点另一张牌换位
+                ⇄ 点另一张换位
               </span>
-              <button
-                className="icon-btn"
-                style={{ fontSize: 11, padding: '1px 6px' }}
-                onClick={() => setSelectedJokerIdx(null)}
-              >
-                取消
-              </button>
+              <span style={{ display: 'flex', gap: 4 }}>
+                <button
+                  className="icon-btn"
+                  style={{
+                    fontSize: 11,
+                    padding: '1px 6px',
+                    color: 'var(--bone)',
+                    borderColor: 'var(--bronze)'
+                  }}
+                  onClick={() =>
+                    setInspectTarget({ type: 'joker', jokerIndex: selectedJokerIdx })
+                  }
+                >
+                  📖档案
+                </button>
+                <button
+                  className="icon-btn"
+                  style={{
+                    fontSize: 11,
+                    padding: '1px 6px',
+                    color: 'var(--bronze)'
+                  }}
+                  onClick={() => {
+                    onSellJoker(state.jokers[selectedJokerIdx].uid);
+                    setSelectedJokerIdx(null);
+                  }}
+                >
+                  卖+
+                  {Math.floor(
+                    (JOKERS_MAP[state.jokers[selectedJokerIdx].jokerId]?.cost ??
+                      20) * 0.5
+                  )}
+                </button>
+              </span>
             </>
           ) : (
             <span>
-              铁馆小丑牌 {state.jokers.length}/{maxJokerSlots}（点牌看档案 · +放左 ×放右）
+              铁馆小丑牌 {state.jokers.length}/{maxJokerSlots}（轻点换位 · 长按/点📖看档案）
             </span>
           )}
         </div>
@@ -966,6 +1086,12 @@ export const BattleTab: React.FC<BattleTabProps> = ({
                   isMultPop ? 'popping-mult' : isPop ? 'popping' : ''
                 } ${isLocked ? 'locked' : ''}`}
                 onClick={() => inst && handleJokerSlotClick(idx)}
+                onPointerDown={() => {
+                  if (!combat && inst) startLongPress({ type: 'joker', jokerIndex: idx });
+                }}
+                onPointerUp={clearLongPress}
+                onPointerCancel={clearLongPress}
+                onPointerLeave={clearLongPress}
               >
                 {isPop && activeStep && (
                   <span className="pop-badge">
@@ -1003,12 +1129,20 @@ export const BattleTab: React.FC<BattleTabProps> = ({
         </div>
 
         {selectedJokerIdx !== null && state.jokers[selectedJokerIdx] && (
-          <div style={{ fontSize: 11, color: 'var(--bronze)', marginTop: 4 }}>
-            {JOKERS_MAP[state.jokers[selectedJokerIdx].jokerId]?.icon}{' '}
-            {JOKERS_MAP[state.jokers[selectedJokerIdx].jokerId]?.name}：
-            {JOKERS_MAP[state.jokers[selectedJokerIdx].jokerId]?.desc}
-            （点另一张牌换位）
-          </div>
+          <button
+            type="button"
+            className="inspect-bar-btn bronze"
+            onClick={() =>
+              setInspectTarget({ type: 'joker', jokerIndex: selectedJokerIdx })
+            }
+          >
+            <span>
+              {JOKERS_MAP[state.jokers[selectedJokerIdx].jokerId]?.icon}{' '}
+              {JOKERS_MAP[state.jokers[selectedJokerIdx].jokerId]?.name}：
+              {JOKERS_MAP[state.jokers[selectedJokerIdx].jokerId]?.desc}
+            </span>
+            <span className="inspect-bar-cta">📖 详情与故事 ▸</span>
+          </button>
         )}
 
         {state.relics.length > 0 && (

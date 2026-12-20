@@ -1341,3 +1341,54 @@ body,
   justify-content: flex-end;
   flex-wrap: wrap;
 }
+
+.detail-close-x {
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border-radius: 3px;
+  border: 1px solid var(--border-hi);
+  background: #14171f;
+  color: var(--bone);
+  font-size: 12px;
+  font-weight: 800;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.detail-close-x:active {
+  transform: scale(0.92);
+}
+
+.inspect-bar-btn {
+  width: 100%;
+  margin-top: 5px;
+  padding: 5px 8px;
+  background: #0d1016;
+  border: 1px solid var(--iron-blue);
+  border-radius: 4px;
+  color: var(--iron-blue-hi);
+  font-size: 11px;
+  text-align: left;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  cursor: pointer;
+}
+
+.inspect-bar-btn.bronze {
+  border-color: var(--bronze);
+  color: var(--bronze);
+}
+
+.inspect-bar-btn:active {
+  background: #161a24;
+}
+
+.inspect-bar-cta {
+  flex-shrink: 0;
+  font-weight: 800;
+  color: var(--bone);
+  white-space: nowrap;
+}

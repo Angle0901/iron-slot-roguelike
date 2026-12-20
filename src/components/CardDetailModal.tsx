@@ -66,8 +66,18 @@ export const CardDetailModal: React.FC<CardDetailModalProps> = ({
                 <span className="detail-title">
                   {info.promo ? info.promo.name : info.def.name}
                 </span>
-                <span className="detail-seat-tag tabular">
-                  第 {info.slotIndex + 1} 席
+                <span style={{ display: 'flex', alignItems: 'center', gap: 5, flexShrink: 0 }}>
+                  <span className="detail-seat-tag tabular">
+                    第 {info.slotIndex + 1} 席
+                  </span>
+                  <button
+                    type="button"
+                    className="detail-close-x"
+                    onClick={onClose}
+                    aria-label="关闭档案"
+                  >
+                    ✕
+                  </button>
                 </span>
               </div>
               <div className="detail-epitaph">{info.epitaph}</div>
@@ -272,8 +282,18 @@ export const CardDetailModal: React.FC<CardDetailModalProps> = ({
           <div className="detail-meta">
             <div className="detail-title-row">
               <span className="detail-title">{jInfo.def.name}</span>
-              <span className="detail-seat-tag tabular">
-                第 {jInfo.jokerIndex + 1} 槽
+              <span style={{ display: 'flex', alignItems: 'center', gap: 5, flexShrink: 0 }}>
+                <span className="detail-seat-tag tabular">
+                  第 {jInfo.jokerIndex + 1} 槽
+                </span>
+                <button
+                  type="button"
+                  className="detail-close-x"
+                  onClick={onClose}
+                  aria-label="关闭档案"
+                >
+                  ✕
+                </button>
               </span>
             </div>
             <div style={{ display: 'flex', gap: 5, flexWrap: 'wrap', marginTop: 2 }}>
